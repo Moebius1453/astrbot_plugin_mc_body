@@ -8,14 +8,10 @@ from dataclasses import dataclass, field
 
 from astrbot.api import logger
 
-from . import containers
-from .containers import (BTN_LEFT, BTN_RIGHT, MODE_PICKUP, MODE_QUICK_MOVE,
-                          ContainerIO, open_block)
+from .containers import ContainerIO, open_block
 
 # 配方依赖可能有环，限制递归深度。
 MAX_DEPTH = 8
-
-
 
 
 def _id(raw) -> str:
@@ -74,7 +70,6 @@ class Plan:
 
 
 class _Sim:
-
     def __init__(self, have: dict[str, int]) -> None:
         self.have = dict(have)
         self.steps: list[CraftStep] = []
@@ -85,7 +80,6 @@ class _Sim:
 
     def restore(self, snap) -> None:
         self.have, self.steps, self.missing = snap
-
 
 
 class Crafter:
@@ -121,7 +115,7 @@ class Crafter:
             have[k] = have.get(k, 0) + int(count or 0)
 
         for key in ("hotbar", "main"):
-            for item in (data.get(key) or []):
+            for item in data.get(key) or []:
                 if isinstance(item, dict):
                     add(item.get("id") or item.get("n"), item.get("c"))
         off = data.get("offhand")
@@ -177,10 +171,13 @@ class Crafter:
                 return True
             # 回滚前保存基础材料缺口，避免只报中间产物。
             got = list(sim.missing[first_missing:])
-            rank = (partial, len(got),
-                    # 同等可行时优先背包合成，减少工作台依赖。
-                    0 if not recipe.get("needsTable") else 1,
-                    0 if str(recipe.get("id") or "").startswith("minecraft:") else 1)
+            rank = (
+                partial,
+                len(got),
+                # 同等可行时优先背包合成，减少工作台依赖。
+                0 if not recipe.get("needsTable") else 1,
+                0 if str(recipe.get("id") or "").startswith("minecraft:") else 1,
+            )
             if best_rank is None or rank < best_rank:
                 best_rank = rank
                 best_missing = got
@@ -188,8 +185,9 @@ class Crafter:
         sim.missing.extend(best_missing if best_missing else [f"{_short(item)} ×{need_more}"])
         return False
 
-    async def _apply(self, cells: list[list[str]], times: int, sim: _Sim,
-                     depth: int, chain: set[str]) -> bool:
+    async def _apply(
+        self, cells: list[list[str]], times: int, sim: _Sim, depth: int, chain: set[str]
+    ) -> bool:
         need: dict[str, int] = {}
         for cell in cells:
             cands = [c for c in cell if not str(c).startswith("#")]
@@ -203,7 +201,7 @@ class Crafter:
         ordered: list[tuple[str, int, bool]] = []
         for mat, cnt in need.items():
             ordered.append((mat, cnt, bool(await self.recipes(mat))))
-        ordered.sort(key=lambda x: (not x[2], x[0]))     
+        ordered.sort(key=lambda x: (not x[2], x[0]))
 
         # 逐项扣料，避免后续材料读到过期余额。
         for mat, cnt, _ in ordered:
@@ -213,9 +211,7 @@ class Crafter:
         return True
 
 
-
 class CraftRunner:
-
     def __init__(self, bridge, *, delay: float = 0.4, arbiter=None) -> None:
         self.bridge = bridge
         self.arbiter = arbiter
@@ -223,8 +219,13 @@ class CraftRunner:
         self.completed = False
 
     async def _open_table(self) -> tuple[bool, str]:
-        return await open_block(self.bridge, "minecraft:crafting_table",
-                                self.io, want_cls="CraftingMenu", arbiter=self.arbiter)
+        return await open_block(
+            self.bridge,
+            "minecraft:crafting_table",
+            self.io,
+            want_cls="CraftingMenu",
+            arbiter=self.arbiter,
+        )
 
     async def run_step(self, step: CraftStep) -> tuple[int, str]:
         layout = await self.io.layout()
@@ -246,8 +247,10 @@ class CraftRunner:
                 if not initial or initial.get("id") != layout.get("id"):
                     return done, "合成界面已改变，未请求配方摆料"
                 occupied = set(layout["grid"]) | {int(layout["result"])}
-                if any(int(it.get("i", -1)) in occupied and int(it.get("c") or 0) > 0
-                       for it in initial.get("items", [])):
+                if any(
+                    int(it.get("i", -1)) in occupied and int(it.get("c") or 0) > 0
+                    for it in initial.get("items", [])
+                ):
                     return done, "合成格已有物品，未请求配方摆料，请先人工核对"
                 reply = await self.bridge.call(f"mcb placeRecipe {recipe_id}")
                 if not reply.get("ok"):
@@ -257,8 +260,10 @@ class CraftRunner:
                     snapshot = await self.io.menu()
                     if not snapshot or snapshot.get("id") != layout.get("id"):
                         return done, "配方摆料期间界面改变，未取产物"
-                    if any(int(it.get("i", -1)) == int(layout["result"])
-                           and int(it.get("c") or 0) > 0 for it in snapshot.get("items", [])):
+                    if any(
+                        int(it.get("i", -1)) == int(layout["result"]) and int(it.get("c") or 0) > 0
+                        for it in snapshot.get("items", [])
+                    ):
                         break
             else:
                 for slot, cands in targets:
@@ -269,19 +274,25 @@ class CraftRunner:
             per = int(step.recipe.get("outN") or 1)
             if not menu or menu.get("id") != layout.get("id"):
                 return done, f"{_short(step.item)}：合成界面发生变化，未取产物"
-            product = next((it for it in menu.get("items", [])
-                            if int(it.get("i", -1)) == result_slot), None)
+            product = next(
+                (it for it in menu.get("items", []) if int(it.get("i", -1)) == result_slot), None
+            )
             if not product or product.get("id") != step.item or int(product.get("c") or 0) != per:
                 return done, f"{_short(step.item)}：产物格不是预期物品或数量，未取产物"
             await self.io.take_all(result_slot)
             after = (await Crafter(self.bridge).inventory()).get(step.item, 0)
             if after - before != per:
-                return done, f"{_short(step.item)}：背包增加 {after - before}，预期 {per}，未确认合成成功"
+                return (
+                    done,
+                    f"{_short(step.item)}：背包增加 {after - before}，预期 {per}，未确认合成成功",
+                )
             done += 1
         return done, f"{_short(step.item)} ×{done * int(step.recipe.get('outN') or 1)}"
 
     @staticmethod
-    def _targets(step: CraftStep, cells: list[list[str]], layout: dict) -> list[tuple[int, list[str]]]:
+    def _targets(
+        step: CraftStep, cells: list[list[str]], layout: dict
+    ) -> list[tuple[int, list[str]]]:
         r"""shaped 配方必须贴左上角摆放。"""
         stride = int(layout["stride"])
         grid = list(layout["grid"])
@@ -334,5 +345,5 @@ class CraftRunner:
             else:
                 self.completed = True
         finally:
-            await self.bridge.call("mcb closeGui")   # 界面开着时无法移动。
+            await self.bridge.call("mcb closeGui")  # 界面开着时无法移动。
         return "合成结果：" + chr(10) + chr(10).join(out)

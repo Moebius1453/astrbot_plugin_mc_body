@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import time
@@ -20,12 +19,10 @@ KIND_LABEL = {
 
 
 class Journal:
-
     def __init__(self, capacity: int = CAPACITY) -> None:
         self._buf: deque[dict] = deque(maxlen=max(20, int(capacity)))
         # 记录缓冲挤掉的条数。
         self._dropped = 0
-
 
     def add(self, kind: str, text: str) -> None:
         entry = {
@@ -38,7 +35,6 @@ class Journal:
         if len(self._buf) == self._buf.maxlen:
             self._dropped += 1
         self._buf.append(entry)
-
 
     def tail(self, n: int = RENDER_DEFAULT) -> list[dict]:
         k = max(1, int(n))

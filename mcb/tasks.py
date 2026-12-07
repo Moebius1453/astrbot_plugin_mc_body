@@ -3,6 +3,7 @@ r"""程序侧执行任务；反射抢占时挂起并在释放后恢复，用户�
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import math
 import time
 from collections.abc import Awaitable, Callable
@@ -10,16 +11,15 @@ from dataclasses import dataclass, field
 
 from astrbot.api import logger
 
+from . import render
 from .arbiter import LEVEL_TASK, TASK_TTL
 from .containers import ContainerIO, find_block, wait_baritone, wear
-from . import render
 
 _TASK_NAME = "mc_body_work"
 
 
 class Paused(Exception):
     """被更高优先级的事抢占了 —— 让路，等会儿从本步开头重来。"""
-
 
 
 StepFn = Callable[["TaskContext"], Awaitable["str | None"]]
@@ -37,11 +37,10 @@ class Step:
 class Task:
     id: str
     name: str
-    summary: str          
+    summary: str
     steps: list[Step] = field(default_factory=list)
     # 受理前检查，失败不能取消旧任务。
     precheck: StepFn | None = None
-
 
 
 def _rid(item: object) -> str:
@@ -49,14 +48,12 @@ def _rid(item: object) -> str:
 
 
 class TaskContext:
-
-    def __init__(self, runner: "TaskRunner", params: dict) -> None:
+    def __init__(self, runner: TaskRunner, params: dict) -> None:
         self._runner = runner
         self.bridge = runner.bridge
         self.io: ContainerIO = runner.io
         self.params = params or {}
-        self.data: dict = {}          
-
+        self.data: dict = {}
 
     async def checkpoint(self) -> None:
         r"""长循环必须调用，否则无法响应抢占。"""
@@ -64,7 +61,6 @@ class TaskContext:
 
     def note(self, text: str) -> None:
         self._runner.note(text)
-
 
     async def call(self, command: str) -> dict | None:
         if self._runner.arbiter is not None and command.startswith("mcb baritone "):
@@ -81,7 +77,6 @@ class TaskContext:
     async def state(self) -> dict:
         return await self._runner.state()
 
-
     async def inventory(self) -> dict:
         return await self.call("mcb inventory") or {}
 
@@ -89,7 +84,7 @@ class TaskContext:
         data = await self.inventory()
         total = 0
         for key in ("hotbar", "main"):
-            for it in (data.get(key) or []):
+            for it in data.get(key) or []:
                 if _rid(it) == item_id:
                     total += int(it.get("c") or 0) if isinstance(it, dict) else 0
         off = data.get("offhand")
@@ -117,9 +112,13 @@ class TaskContext:
     async def goto(self, x: float, z: float, timeout: float = 60.0) -> str:
         arb = self._runner.arbiter
         if arb is not None:
-            await arb.claim_walk(LEVEL_TASK, "task",
-                                 f"goto {int(x)} {int(z)}", "任务路线",
-                                 no_break=bool(self.params.get("no_break")))
+            await arb.claim_walk(
+                LEVEL_TASK,
+                "task",
+                f"goto {int(x)} {int(z)}",
+                "任务路线",
+                no_break=bool(self.params.get("no_break")),
+            )
         else:
             if self.params.get("no_break"):
                 return "unconfirmed"
@@ -132,7 +131,11 @@ class TaskContext:
         if not st.get("online"):
             return False
         try:
-            bx, by, bz = math.floor(float(st["x"])), math.floor(float(st["y"])), math.floor(float(st["z"]))
+            bx, by, bz = (
+                math.floor(float(st["x"])),
+                math.floor(float(st["y"])),
+                math.floor(float(st["z"])),
+            )
         except (KeyError, TypeError, ValueError):
             return False
 
@@ -144,7 +147,6 @@ class TaskContext:
             if await self.count_item(item_id) < before:
                 return True
         return False
-
 
 
 TASKS: dict[str, Task] = {}
@@ -192,8 +194,14 @@ async def _step_light_along(ctx: TaskContext) -> str | None:
     rounds = max(1, int(ctx.params.get("rounds") or 6))
     spacing = max(3, int(ctx.params.get("spacing") or 8))
     heading = str(ctx.params.get("dir") or "east").lower()
-    dx, dz = {"east": (1, 0), "west": (-1, 0), "south": (0, 1),
-              "north": (0, -1), "+x": (1, 0), "-x": (-1, 0)}[heading]
+    dx, dz = {
+        "east": (1, 0),
+        "west": (-1, 0),
+        "south": (0, 1),
+        "north": (0, -1),
+        "+x": (1, 0),
+        "-x": (-1, 0),
+    }[heading]
     tid = ctx.data.get("torch")
 
     progress = ctx.data.setdefault("lighting", {"attempted": 0, "target": None})
@@ -222,7 +230,9 @@ async def _step_light_along(ctx: TaskContext) -> str | None:
             progress["target"] = (nx, nz)
         if await ctx.place_torch_here(tid):
             ctx.data["placed"] += 1
-            ctx.note(f"第 {progress['attempted']}/{rounds} 处：插上了（共 {ctx.data['placed']} 根）")
+            ctx.note(
+                f"第 {progress['attempted']}/{rounds} 处：插上了（共 {ctx.data['placed']} 根）"
+            )
         else:
             ctx.note(f"第 {progress['attempted']}/{rounds} 处：这里插不了，跳过")
 
@@ -231,17 +241,18 @@ async def _step_light_along(ctx: TaskContext) -> str | None:
     return None
 
 
-_register(Task(
-    id="torch",
-    name="沿途照明",
-    summary="沿一个方向走，路边隔一段插一根火把。需要身上有火把。",
-    precheck=_precheck_torch,
-    steps=[
-        Step("拿到手上", _step_hold_torch),
-        Step("沿路插火把", _step_light_along),
-    ],
-))
-
+_register(
+    Task(
+        id="torch",
+        name="沿途照明",
+        summary="沿一个方向走，路边隔一段插一根火把。需要身上有火把。",
+        precheck=_precheck_torch,
+        steps=[
+            Step("拿到手上", _step_hold_torch),
+            Step("沿路插火把", _step_light_along),
+        ],
+    )
+)
 
 
 FIELD_BLOCKS = (
@@ -256,7 +267,7 @@ FIELD_BLOCKS = (
 
 # farm 破坏方块时 isPathing 可为 false，不能据此判收工。
 FARM_POLL = 5.0
-FARM_DEFAULT_MINUTES = 3.0    
+FARM_DEFAULT_MINUTES = 3.0
 
 
 async def _step_find_field(ctx: TaskContext) -> str | None:
@@ -281,17 +292,21 @@ async def _step_find_field(ctx: TaskContext) -> str | None:
 async def _step_check_farm_tools(ctx: TaskContext) -> str | None:
     data = await ctx.inventory()
     ids = {
-        str(it.get("id")) for it in (data.get("hotbar") or []) + (data.get("main") or [])
+        str(it.get("id"))
+        for it in (data.get("hotbar") or []) + (data.get("main") or [])
         if isinstance(it, dict)
     }
     hoes = sorted(i for i in ids if i.endswith("_hoe"))
     seeds = sorted(
-        i for i in ids
-        if "seed" in i or i in ("minecraft:wheat", "minecraft:carrots",
-                                "minecraft:potatoes", "minecraft:beetroot")
+        i
+        for i in ids
+        if "seed" in i
+        or i in ("minecraft:wheat", "minecraft:carrots", "minecraft:potatoes", "minecraft:beetroot")
     )
-    ctx.note(f"锄头：{'、'.join(h.split(':')[-1] for h in hoes) or '没有'}；"
-             f"种子/作物：{'、'.join(s.split(':')[-1] for s in seeds) or '没有'}")
+    ctx.note(
+        f"锄头：{'、'.join(h.split(':')[-1] for h in hoes) or '没有'}；"
+        f"种子/作物：{'、'.join(s.split(':')[-1] for s in seeds) or '没有'}"
+    )
     if not hoes and not seeds:
         ctx.note("既没锄头也没种子 —— 只能收，不能种")
     return None
@@ -333,7 +348,7 @@ async def _inventory_counts(ctx: TaskContext) -> dict[str, int]:
     data = await ctx.inventory()
     out: dict[str, int] = {}
     for key in ("hotbar", "main"):
-        for it in (data.get(key) or []):
+        for it in data.get(key) or []:
             if isinstance(it, dict) and it.get("id"):
                 i = str(it["id"])
                 out[i] = out.get(i, 0) + int(it.get("c") or 0)
@@ -349,22 +364,22 @@ def _diff_counts(before: dict[str, int], after: dict[str, int]) -> tuple[dict, d
     return gained, lost
 
 
-_register(Task(
-    id="farm",
-    name="种田",
-    summary="找块田走过去，收割+补种（靠 Baritone 的 farm）。有锄头/种子更好，没有也能只收。",
-    precheck=_precheck_online,
-    steps=[
-        Step("找田", _step_find_field),
-        Step("看看有什么工具", _step_check_farm_tools),
-        Step("开干并等收工", _step_run_farm),
-    ],
-))
-
+_register(
+    Task(
+        id="farm",
+        name="种田",
+        summary="找块田走过去，收割+补种（靠 Baritone 的 farm）。有锄头/种子更好，没有也能只收。",
+        precheck=_precheck_online,
+        steps=[
+            Step("找田", _step_find_field),
+            Step("看看有什么工具", _step_check_farm_tools),
+            Step("开干并等收工", _step_run_farm),
+        ],
+    )
+)
 
 
 class TaskRunner:
-
     def __init__(self, bridge, journal, *, io: ContainerIO | None = None) -> None:
         self.bridge = bridge
         self.journal = journal
@@ -374,14 +389,13 @@ class TaskRunner:
         self._job: Task | None = None
         self._ctx: TaskContext | None = None
         self._index = 0
-        self._paused = ""            
-        self._outcome: dict = {}     
+        self._paused = ""
+        self._outcome: dict = {}
         # 未绑定仲裁时保留直接下发的降级路径。
         self.arbiter = None
 
     def bind_arbiter(self, arbiter) -> None:
         self.arbiter = arbiter
-
 
     def suspend(self, reason: str) -> None:
         if self._job is None or self._task is None or self._task.done():
@@ -407,7 +421,6 @@ class TaskRunner:
     def busy(self) -> bool:
         return self._job is not None and self._task is not None and not self._task.done()
 
-
     def catalog(self) -> list[dict]:
         r"""任务清单用于工具描述。"""
         return [{"id": t.id, "name": t.name, "summary": t.summary} for t in TASKS.values()]
@@ -428,19 +441,18 @@ class TaskRunner:
             }
         return {"running": False, "last": self._outcome}
 
-
     async def start(self, task_id: str, **params) -> str:
         task = TASKS.get(str(task_id or "").strip())
         if task is None:
             known = "、".join(f"{t.id}（{t.name}）" for t in TASKS.values()) or "（一个都没有）"
             return render.fail(
-                render.Kind.NOT_FOUND, f"没有「{task_id}」这个任务",
+                render.Kind.NOT_FOUND,
+                f"没有「{task_id}」这个任务",
                 detail=f"认得的是：{known}",
                 hint="从上表里挑一个 id 原样传；**别自己编名字**",
             )
 
         if self.busy and self._job is not None and self._job.id == task.id:
-            
             return f"已经在做「{task.name}」了 —— 没换。"
 
         # 先检查新任务再停旧任务，失败不能丢掉旧活。
@@ -454,7 +466,8 @@ class TaskRunner:
             if why:
                 still = f"（「{self._job.name}」还在做，没被打断）" if self.busy else ""
                 return render.fail(
-                    render.Kind.NO_MATERIAL, f"「{task.name}」现在还开不了工{still}",
+                    render.Kind.NO_MATERIAL,
+                    f"「{task.name}」现在还开不了工{still}",
                     detail=str(why),
                     hint="照上面的说法凑齐，再调一次 `mc_task`；**别换个任务名硬试**",
                 )
@@ -481,10 +494,8 @@ class TaskRunner:
         if task is None or task.done():
             return "现在没有在跑的任务。"
         task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await task
-        except (asyncio.CancelledError, Exception):  # noqa: BLE001
-            pass
         # 取消任务必须撤销 walk 声明，防止后续误恢复。
         if self.arbiter is not None:
             await self.arbiter.release_walk("task")
@@ -498,7 +509,6 @@ class TaskRunner:
         self._finish("failed", detail)
         self._outcome["kind"] = render.Kind.DENIED
         self.journal.add("task", f"「{name}」因权限拒绝终止：{detail}")
-
 
     async def checkpoint(self) -> None:
         if self._paused:
@@ -537,9 +547,11 @@ class TaskRunner:
         self._paused = ""
 
     async def _gate(self) -> None:
-        while self._paused or (self.arbiter is not None
-                               and self.arbiter.walk_holder() is not None
-                               and self.arbiter.walk_holder().owner != "task"):
+        while self._paused or (
+            self.arbiter is not None
+            and self.arbiter.walk_holder() is not None
+            and self.arbiter.walk_holder().owner != "task"
+        ):
             await asyncio.sleep(0.5)
 
     async def _run(self, task: Task) -> None:

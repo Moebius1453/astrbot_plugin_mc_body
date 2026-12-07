@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -29,7 +28,6 @@ POLL = 2.0
 
 
 class Smelter:
-
     def __init__(self, bridge, journal=None, *, arbiter=None) -> None:
         self.bridge = bridge
         self.journal = journal
@@ -57,7 +55,7 @@ class Smelter:
         data = await self._inventory()
         total = 0
         for key in ("hotbar", "main"):
-            for it in (data.get(key) or []):
+            for it in data.get(key) or []:
                 if isinstance(it, dict) and str(it.get("id")) == item_id:
                     total += int(it.get("c") or 0)
         return total
@@ -75,13 +73,16 @@ class Smelter:
         data = await self._call(f"mcb recipe {target}")
         if not data:
             return None
-        smelting = [r for r in (data.get("recipes") or [])
-                    if isinstance(r, dict) and r.get("kind") == "smelting"]
+        smelting = [
+            r
+            for r in (data.get("recipes") or [])
+            if isinstance(r, dict) and r.get("kind") == "smelting"
+        ]
         if not smelting:
             return None
         have = await self._have_ids()
         for r in smelting:
-            for group in (r.get("shapeless") or []):
+            for group in r.get("shapeless") or []:
                 cands = [str(c) for c in group]
                 if any(c in have for c in cands):
                     return str(r.get("id") or "?"), cands
@@ -122,12 +123,12 @@ class Smelter:
         self._note(f"开始烧 {name}（原料 {cands[0]}，燃料 {fuel[0]}）")
 
         io = ContainerIO(self.bridge)
-        ok, why = await open_block(self.bridge, FURNACE_BLOCK, io, FURNACE_CLS,
-                                   radius=FURNACE_RADIUS, arbiter=self.arbiter)
+        ok, why = await open_block(
+            self.bridge, FURNACE_BLOCK, io, FURNACE_CLS, radius=FURNACE_RADIUS, arbiter=self.arbiter
+        )
         if not ok:
             return (
-                f"开不了熔炉：{why}。"
-                f"（服务端扫描半径上限 {FURNACE_RADIUS} 格 —— 站远了她就看不见）"
+                f"开不了熔炉：{why}。（服务端扫描半径上限 {FURNACE_RADIUS} 格 —— 站远了她就看不见）"
             )
 
         layout = await io.layout()

@@ -18,9 +18,9 @@ STUCK_SECONDS = 18.0
 STUCK_MIN_MOVE = 1.5
 
 # 溺水判氧气而非血量，抗性可能让伤害为零。
-DROWN_AIR = 180.0        
-DROWN_TICKS = 3          
-DROWN_RETRY_TICKS = 10   
+DROWN_AIR = 180.0
+DROWN_TICKS = 3
+DROWN_RETRY_TICKS = 10
 
 # 近距离且瞄准自身的威胁可触发战斗。
 NEAR_HOSTILE_RANGE = 5.0
@@ -37,18 +37,18 @@ COMBAT_EXIT_RATIO = 1.25
 # 附近有怪不等于仍在交战，需要安静超时出口。
 COMBAT_QUIET_SECONDS = 10.0
 
-KITE_BACK_UNDER = 2.0        
-KITE_STEP = 2.5              
+KITE_BACK_UNDER = 2.0
+KITE_STEP = 2.5
 KITE_COOLDOWN_SECONDS = 1.5  # 使用墙钟，战斗与平时 tick 间隔不同。
-KITE_TTL = 2.0               
+KITE_TTL = 2.0
 
 COMBAT_INTERVAL = 0.25
 
-FLEE_TTL = 15.0      
-STOP_TTL = 8.0       
+FLEE_TTL = 15.0
+STOP_TTL = 8.0
 
 # 武器按真实 atk 识别，显示名可能是本地化 key。
-WEAPON_MIN_GAIN = 1.0    
+WEAPON_MIN_GAIN = 1.0
 
 APPROACH_EVERY_TICKS = 2
 
@@ -76,7 +76,6 @@ RETREAT_OWNER_RANGE = 24.0
 
 
 class ReflexGuard:
-
     def __init__(
         self,
         bridge,
@@ -113,7 +112,7 @@ class ReflexGuard:
             if flee_toward in (RETREAT_SAFE, RETREAT_OWNER, RETREAT_AUTO)
             else RETREAT_AUTO
         )
-        self._notify = notify  
+        self._notify = notify
 
         self._journal = journal
 
@@ -149,7 +148,6 @@ class ReflexGuard:
         self._no_food_warned = False
         self._restore_slot: int | None = None
         self._restore_wait = 0
-
 
     def bind_tasks(self, runner) -> None:
         self._tasks = runner
@@ -230,7 +228,6 @@ class ReflexGuard:
             await task
         logger.info("[mc_body] 防御反射已停止")
 
-
     @property
     def stance(self) -> str:
         return self._stance
@@ -248,7 +245,6 @@ class ReflexGuard:
         self._fleeing = False
         self._engaged = False
         return m
-
 
     async def _loop(self) -> None:
         while True:
@@ -334,11 +330,14 @@ class ReflexGuard:
             # 脱战使用距离滞后和无攻击超时，避免长期占用 walk。
             if engaging:
                 self._engaged = True
-            gone = (closest is None
-                    or closest.get("dist", 1e9) > NEAR_HOSTILE_RANGE * COMBAT_EXIT_RATIO)
-            quiet = (self._stance == STANCE_DEFEND
-                     and self._no_hurt_seconds >= COMBAT_QUIET_SECONDS
-                     and targeting is None)
+            gone = (
+                closest is None or closest.get("dist", 1e9) > NEAR_HOSTILE_RANGE * COMBAT_EXIT_RATIO
+            )
+            quiet = (
+                self._stance == STANCE_DEFEND
+                and self._no_hurt_seconds >= COMBAT_QUIET_SECONDS
+                and targeting is None
+            )
             if gone or quiet:
                 self._no_threat_ticks += 1
                 if self._no_threat_ticks >= COMBAT_EXIT_TICKS:
@@ -361,7 +360,10 @@ class ReflexGuard:
         # 主动清怪读取本 tick 更新后的战斗态，避免抢 walk。
         if self._hunt is not None:
             await self._hunt.tick(
-                data, hostiles, stance=self._stance, in_combat=self._in_combat,
+                data,
+                hostiles,
+                stance=self._stance,
+                in_combat=self._in_combat,
                 arrive_range=HUNT_RANGE,
             )
 
@@ -398,9 +400,15 @@ class ReflexGuard:
 
         surf = data.get("surfY")
         x, z = data.get("x"), data.get("z")
-        if isinstance(surf, (int, float)) and isinstance(x, (int, float)) and isinstance(z, (int, float)):
+        if (
+            isinstance(surf, (int, float))
+            and isinstance(x, (int, float))
+            and isinstance(z, (int, float))
+        ):
             self._log(f"快淹死了（氧气 {air:g}/300），往上浮到地表 y={surf:g}")
-            await self._walk_claim(f"goto {float(x):.1f} {float(surf) + 1:.1f} {float(z):.1f}", "溺水上浮")
+            await self._walk_claim(
+                f"goto {float(x):.1f} {float(surf) + 1:.1f} {float(z):.1f}", "溺水上浮"
+            )
         else:
             self._log(f"快淹死了（氧气 {air:g}/300），但拿不到地表高度")
             await self._walk_stop("溺水但不知道往哪浮")
@@ -421,7 +429,7 @@ class ReflexGuard:
         if not hungry and not hurt:
             return
         if self._in_combat:
-            return  
+            return
 
         # 使用中禁止重发 use，否则重置倒计时，永远吃不完。
         using = data.get("using") or {}
@@ -435,7 +443,7 @@ class ReflexGuard:
         if best is None:
             if not self._no_food_warned:
                 self._no_food_warned = True
-                why = (f"food={level:g}/20" if isinstance(level, (int, float)) else "food=?")
+                why = f"food={level:g}/20" if isinstance(level, (int, float)) else "food=?"
                 if isinstance(hp, (int, float)):
                     why += f" hp={hp:g}"
                 logger.warning(f"[mc_body] 🍖 想吃（{why}）但身上没吃的")
@@ -492,7 +500,8 @@ class ReflexGuard:
         r"""同时查快捷栏和背包；背包食物需先移至快捷栏。"""
         try:
             reply = await self.bridge.call("mcb inventory")
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - RCON/桥失败不该炸掉反射循环
+            logger.warning(f"[mc_body] 反射查背包找食物失败：{exc}")
             return None
         if not reply.get("ok"):
             return None
@@ -500,23 +509,23 @@ class ReflexGuard:
         want = "saturation" if prefer_saturation else "nutrition"
 
         best = None
-        for where in ("hotbar", "main"):     
+        for where in ("hotbar", "main"):
             for idx, item in enumerate(data.get(where) or []):
                 if not isinstance(item, dict):
                     continue
                 fp = item.get("food")
                 if not isinstance(fp, dict):
-                    continue          
+                    continue
                 iid = item.get("id")
                 if not iid:
                     continue
                 score = fp.get(want)
                 if not isinstance(score, (int, float)):
-                    score = fp.get("nutrition")      
+                    score = fp.get("nutrition")
                 if not isinstance(score, (int, float)):
                     continue
                 if where == "main" and best is not None:
-                    continue          
+                    continue
                 if best is None or score > best[4]:
                     best = (where, idx, str(iid), str(item.get("n") or "?"), float(score))
         return best
@@ -525,10 +534,12 @@ class ReflexGuard:
         r"""仅用空快捷栏槽，不交换已有物品。"""
         try:
             reply = await self.bridge.call("mcb inventory")
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - RCON/桥失败不该炸掉反射循环
+            logger.warning(f"[mc_body] 反射挪食物前查背包失败：{exc}")
             return None
         hotbar = ((reply.get("data") or {}).get("hotbar")) or []
         from .containers import ContainerIO, wear
+
         for i in range(9):
             # 快捷栏空槽位为 null，必须判空。
             if i < len(hotbar) and isinstance(hotbar[i], dict):
@@ -626,7 +637,7 @@ class ReflexGuard:
         if not isinstance(dist, (int, float)) or not isinstance(pos, list) or len(pos) < 3:
             return
         if float(dist) > KITE_BACK_UNDER:
-            return          
+            return
         try:
             x = float(data.get("x"))
             z = float(data.get("z"))
@@ -650,11 +661,12 @@ class ReflexGuard:
             return
         using = data.get("using")
         if isinstance(using, dict) and using.get("isUsing"):
-            return                      
+            return
 
         try:
             reply = await self.bridge.call("mcb inventory")
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - RCON/桥失败不该炸掉反射循环
+            logger.warning(f"[mc_body] 反射换武器查背包失败：{exc}")
             return
         if not reply.get("ok"):
             return
@@ -663,7 +675,7 @@ class ReflexGuard:
 
         best_atk, best_id = 0.0, None
         for where in ("hotbar", "main"):
-            for it in (inv.get(where) or []):
+            for it in inv.get(where) or []:
                 if not isinstance(it, dict):
                     continue
                 iid = it.get("id")
@@ -673,7 +685,7 @@ class ReflexGuard:
                 if float(atk) > best_atk:
                     best_atk, best_id = float(atk), str(iid)
         if best_id is None or best_atk <= 0:
-            return                      
+            return
 
         # held 是快捷栏下标，物品取 hotbar[held]。
         held = inv.get("held")
@@ -709,15 +721,17 @@ class ReflexGuard:
     async def _hostiles(self) -> list[dict]:
         try:
             reply = await self.bridge.call(f"mcb threats {int(self.scan_range)}")
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - RCON/桥失败不该炸掉反射循环
+            logger.warning(f"[mc_body] 反射索敌失败：{exc}")
             return []
         if not reply.get("ok"):
             return []
         hostiles = (reply.get("data") or {}).get("hostiles") or []
-        out = [h for h in hostiles if isinstance(h, dict) and isinstance(h.get("dist"), (int, float))]
+        out = [
+            h for h in hostiles if isinstance(h, dict) and isinstance(h.get("dist"), (int, float))
+        ]
         out.sort(key=lambda h: h["dist"])
         return out
-
 
     async def retreat(self, toward: str = RETREAT_AUTO) -> str:
         t = str(toward or "").strip().lower() or RETREAT_AUTO
@@ -786,7 +800,11 @@ class ReflexGuard:
             return "读不到坐标，撤不了。"
 
         dx, dz = None, None
-        if nearest is not None and isinstance(nearest.get("pos"), list) and len(nearest["pos"]) >= 3:
+        if (
+            nearest is not None
+            and isinstance(nearest.get("pos"), list)
+            and len(nearest["pos"]) >= 3
+        ):
             try:
                 hx, hz = float(nearest["pos"][0]), float(nearest["pos"][2])
                 vx, vz = x - hx, z - hz
@@ -808,9 +826,7 @@ class ReflexGuard:
         tz = int(round(z + math.sin(ang) * self.flee_distance))
 
         who = f"躲开 {nearest['name']}" if nearest else "背离来时方向"
-        logger.warning(
-            f"[mc_body] 🏃 脱战 —— {who}，跑 {self.flee_distance} 格到 ({tx},{tz})"
-        )
+        logger.warning(f"[mc_body] 🏃 脱战 —— {who}，跑 {self.flee_distance} 格到 ({tx},{tz})")
         await self._walk_claim(f"goto {tx} {tz}", f"脱战：{who}")
         # 自动反射只记日志，不发送聊天。
         return f"往安全方向跑（x={tx} z={tz}）"
@@ -818,7 +834,8 @@ class ReflexGuard:
     async def _state(self) -> dict:
         try:
             reply = await self.bridge.call("mcb state")
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - RCON/桥失败不该炸掉反射循环
+            logger.warning(f"[mc_body] 反射查状态失败：{exc}")
             return {}
         if not reply.get("ok"):
             return {}
@@ -829,7 +846,8 @@ class ReflexGuard:
             return None
         try:
             reply = await self.bridge.call(f"mcb where {name}")
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - RCON/桥失败不该炸掉反射循环
+            logger.warning(f"[mc_body] 反射查 {name} 位置失败：{exc}")
             return None
         if not reply.get("ok"):
             return None
@@ -885,7 +903,6 @@ class ReflexGuard:
             )
             self._log(f"卡住了：{elapsed:.0f} 秒只挪了 {moved:.1f} 格，停下来了")
             await self._walk_stop("卡住了")
-
 
     def _log(self, text: str) -> None:
         r"""自动反射只写日志，不占聊天正文。"""

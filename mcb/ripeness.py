@@ -9,8 +9,6 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-from astrbot.api import logger
-
 DEFAULT_HURT_HP_LINE = 8.0
 
 # 默认熟度为 3。
@@ -37,8 +35,9 @@ def wakes(kind: str, victim: str, owner: str, char: str) -> bool:
     return False
 
 
-def is_urgent(kind: str, victim: str, hp, owner: str, char: str,
-              hurt_hp_line: float = DEFAULT_HURT_HP_LINE) -> bool:
+def is_urgent(
+    kind: str, victim: str, hp, owner: str, char: str, hurt_hp_line: float = DEFAULT_HURT_HP_LINE
+) -> bool:
     if kind == "hurt":
         if not owner or victim != owner:
             return False
@@ -51,18 +50,24 @@ def is_urgent(kind: str, victim: str, hp, owner: str, char: str,
 @dataclass
 class Waker:
     kind: str
-    victim: str        
-    who: str           
+    victim: str
+    who: str
     text: str
     at: float
     urgent: bool = False
 
 
 class RipenessDesk:
-
-    def __init__(self, *, level: int = DEFAULT_LEVEL, owner_name: str = "",
-                 char_name: str = "Nanako", hurt_hp_line: float = DEFAULT_HURT_HP_LINE,
-                 cooldown: float = 60.0, keep: int = KEEP) -> None:
+    def __init__(
+        self,
+        *,
+        level: int = DEFAULT_LEVEL,
+        owner_name: str = "",
+        char_name: str = "Nanako",
+        hurt_hp_line: float = DEFAULT_HURT_HP_LINE,
+        cooldown: float = 60.0,
+        keep: int = KEEP,
+    ) -> None:
         self.level = max(1, min(10, int(level)))
         self.owner_name = str(owner_name or "").strip()
         self.char_name = str(char_name or "").strip()
@@ -73,8 +78,7 @@ class RipenessDesk:
         self._pending: list[Waker] = []
         self._owner_online = False
         self._last_wake = 0.0
-        self._dropped = 0           
-
+        self._dropped = 0
 
     def note_owner(self, online: bool) -> None:
         self._owner_online = bool(online)
@@ -83,21 +87,27 @@ class RipenessDesk:
     def owner_online(self) -> bool:
         return self._owner_online
 
-
-    def add(self, kind: str, victim: str, who: str, text: str, *,
-            hp=None, at: float | None = None) -> bool:
+    def add(
+        self, kind: str, victim: str, who: str, text: str, *, hp=None, at: float | None = None
+    ) -> bool:
         if not wakes(kind, victim, self.owner_name, self.char_name):
             return False
         if kind == "join" and victim == self.owner_name:
             self.note_owner(True)
         if kind == "leave" and victim == self.owner_name:
             self.note_owner(False)
-        self._pending.append(Waker(
-            kind=kind, victim=victim, who=str(who or ""), text=str(text or ""),
-            at=time.monotonic() if at is None else float(at),
-            urgent=is_urgent(kind, victim, hp, self.owner_name, self.char_name,
-                             self.hurt_hp_line),
-        ))
+        self._pending.append(
+            Waker(
+                kind=kind,
+                victim=victim,
+                who=str(who or ""),
+                text=str(text or ""),
+                at=time.monotonic() if at is None else float(at),
+                urgent=is_urgent(
+                    kind, victim, hp, self.owner_name, self.char_name, self.hurt_hp_line
+                ),
+            )
+        )
         self._trim()
         return True
 
@@ -106,7 +116,6 @@ class RipenessDesk:
             idx = next((i for i, w in enumerate(self._pending) if not w.urgent), 0)
             self._pending.pop(idx)
             self._dropped += 1
-
 
     def why(self, now: float | None = None) -> str | None:
         if not self._owner_online:
@@ -128,7 +137,6 @@ class RipenessDesk:
             return "long_enough"
         return None
 
-
     def take(self) -> list[Waker]:
         out = self._pending
         self._pending = []
@@ -141,6 +149,7 @@ class RipenessDesk:
 
     def dropped(self) -> int:
         return self._dropped
+
     def clear_dropped(self) -> int:
         n = self._dropped
         self._dropped = 0

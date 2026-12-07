@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -17,12 +16,10 @@ MAX_FP = 64
 
 
 class PlaceBook:
-
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self._places: dict[str, dict] = {}
         self.load()
-
 
     def load(self) -> None:
         try:
@@ -46,10 +43,18 @@ class PlaceBook:
         except Exception as exc:  # noqa: BLE001
             logger.warning(f"[mc_body] 地点簿写不进去：{exc}")
 
-
-    def remember(self, name: str, x: float, y: float, z: float, *,
-                 dim: str = "", what: str = "", note: str = "",
-                 fp: str = "") -> str:
+    def remember(
+        self,
+        name: str,
+        x: float,
+        y: float,
+        z: float,
+        *,
+        dim: str = "",
+        what: str = "",
+        note: str = "",
+        fp: str = "",
+    ) -> str:
         r"""fp 保存方块 ID，供 check 检测地点变化。"""
         key = _clean(name, MAX_NAME)
         if not key:
@@ -73,8 +78,9 @@ class PlaceBook:
         self.save()
 
         verb = "更新了" if old else "记住了"
-        return (f"{verb}「{key}」：({entry['x']:g}, {entry['y']:g}, {entry['z']:g})"
-                + (f" —— {entry['what']}" if entry["what"] else ""))
+        return f"{verb}「{key}」：({entry['x']:g}, {entry['y']:g}, {entry['z']:g})" + (
+            f" —— {entry['what']}" if entry["what"] else ""
+        )
 
     def check(self, name: str, current: str | None) -> str:
         r"""unknown 不等于 ok。"""
@@ -88,7 +94,7 @@ class PlaceBook:
         if cur == was:
             return "ok"
         if not cur or "air" in cur:
-            return "gone"      
+            return "gone"
         return "changed"
 
     def forget(self, name: str) -> str:
@@ -97,7 +103,6 @@ class PlaceBook:
             return f"地点簿里没有「{key}」。"
         self.save()
         return f"忘掉「{key}」了。"
-
 
     def get(self, name: str) -> dict | None:
         key = _clean(name, MAX_NAME)
@@ -121,8 +126,9 @@ class PlaceBook:
                 return k, v
         return None
 
-    def near(self, x: float, y: float, z: float, *, radius: float = 8.0,
-             dim: str = "") -> tuple[str, dict, float] | None:
+    def near(
+        self, x: float, y: float, z: float, *, radius: float = 8.0, dim: str = ""
+    ) -> tuple[str, dict, float] | None:
         r"""维度去命名空间后比较，且仅在两边均非空时检查。"""
         want = str(dim or "").split(":")[-1].lower()
         best = None
@@ -132,8 +138,9 @@ class PlaceBook:
             if want and have and want != have:
                 continue
             try:
-                d = ((float(v["x"]) - x) ** 2 + (float(v["y"]) - y) ** 2
-                     + (float(v["z"]) - z) ** 2) ** 0.5
+                d = (
+                    (float(v["x"]) - x) ** 2 + (float(v["y"]) - y) ** 2 + (float(v["z"]) - z) ** 2
+                ) ** 0.5
             except (KeyError, TypeError, ValueError):
                 continue
             if d <= bestd:
@@ -165,7 +172,6 @@ class PlaceBook:
 
     def __len__(self) -> int:
         return len(self._places)
-
 
     def _evict(self) -> None:
         over = len(self._places) - CAPACITY

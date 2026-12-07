@@ -1,30 +1,26 @@
-
 from __future__ import annotations
 
-
 # 失败按固定文本结构输出，避免按 JSON 子串误判。
-
 
 
 class Kind:
     r"""失败类型取所需子集。"""
 
-    BAD_ARGUMENT = "bad_argument"    
-    NOT_FOUND = "not_found"          
-    OUT_OF_REACH = "out_of_reach"    
-    NO_PATH = "no_path"              
-    NO_MATERIAL = "no_material"      
-    DENIED = "denied"                
-    TIMEOUT = "timeout"              
-    INTERRUPTED = "interrupted"      
-    OFFLINE = "offline"              
-    BRIDGE = "bridge"                
-    REFUSED = "refused"              
-    FAILED = "failed"                
+    BAD_ARGUMENT = "bad_argument"
+    NOT_FOUND = "not_found"
+    OUT_OF_REACH = "out_of_reach"
+    NO_PATH = "no_path"
+    NO_MATERIAL = "no_material"
+    DENIED = "denied"
+    TIMEOUT = "timeout"
+    INTERRUPTED = "interrupted"
+    OFFLINE = "offline"
+    BRIDGE = "bridge"
+    REFUSED = "refused"
+    FAILED = "failed"
 
 
-def fail(kind: str, what: str, detail: str = "", usage: str = "",
-         hint: str = "") -> str:
+def fail(kind: str, what: str, detail: str = "", usage: str = "", hint: str = "") -> str:
     lines = [what]
     lines.append(f"error: {kind}" + (f" —— {detail}" if detail else ""))
     if usage:
@@ -34,11 +30,10 @@ def fail(kind: str, what: str, detail: str = "", usage: str = "",
     return "\n".join(lines)
 
 
-def reword(err, what: str, kind: str = Kind.FAILED, detail: str = "",
-           usage: str = "", hint: str = "") -> str:
-    return fail(kind, what, detail=str(err or detail or "桥没说原因"),
-                usage=usage, hint=hint)
-
+def reword(
+    err, what: str, kind: str = Kind.FAILED, detail: str = "", usage: str = "", hint: str = ""
+) -> str:
+    return fail(kind, what, detail=str(err or detail or "桥没说原因"), usage=usage, hint=hint)
 
 
 def _menu_items(menu) -> dict[int, tuple[str, int]] | None:
@@ -46,7 +41,7 @@ def _menu_items(menu) -> dict[int, tuple[str, int]] | None:
     if not isinstance(menu, dict):
         return None
     out: dict[int, tuple[str, int]] = {}
-    for it in (menu.get("items") or []):
+    for it in menu.get("items") or []:
         if not isinstance(it, dict):
             continue
         try:
@@ -73,15 +68,19 @@ def describe_click_result(slot, mode, before, after) -> str:
     # 菜单身份变化后不能沿用旧格号。
     b_id = before.get("id") if isinstance(before, dict) else None
     a_id = after.get("id")
-    if b_id is not None and a_id is not None and (
-        b_id != a_id or before.get("generation") != after.get("generation")
+    if (
+        b_id is not None
+        and a_id is not None
+        and (b_id != a_id or before.get("generation") != after.get("generation"))
     ):
         return "点击结果未确认：菜单身份已变化。请重新检查菜单和库存，不要自动重发点击。"
 
     b = _menu_items(before)
     if b is None:
         tail = describe_menu(after)
-        return f"点了第 {slot} 号格（mode={mode}）。**点之前没取到快照**，只能给你现在的界面：\n{tail}"
+        return (
+            f"点了第 {slot} 号格（mode={mode}）。**点之前没取到快照**，只能给你现在的界面：\n{tail}"
+        )
 
     changed = []
     for idx in sorted(set(b) | set(a)):
@@ -97,8 +96,10 @@ def describe_click_result(slot, mode, before, after) -> str:
             changed.append(f"第 {idx} 号格：{was[0]}×{was[1]} → 空了")
 
     if not changed:
-        return (f"点击结果未确认：第 {slot} 号格（mode={mode}）未观察到槽位变化。"
-                "可能尚未同步或操作被拒绝；先检查菜单和库存，不要自动重发。")
+        return (
+            f"点击结果未确认：第 {slot} 号格（mode={mode}）未观察到槽位变化。"
+            "可能尚未同步或操作被拒绝；先检查菜单和库存，不要自动重发。"
+        )
     head = f"第 {slot} 号格点击后（mode={mode}），观察到以下槽位变化，尚不能据此确认指定操作完成："
     return head + "".join(f"\n  · {c}" for c in changed[:8])
 
@@ -132,7 +133,6 @@ def describe_menu(data: dict) -> str:
     return "\n".join(lines)
 
 
-
 HOLD_RELEASES = {
     "dead": "body_online_and_alive",
     "external": "session_lock_acquired",
@@ -142,16 +142,16 @@ HOLD_RELEASES = {
 
 
 def describe_hold(data: dict, reason: str | None = None, detail: str = "") -> str:
-    if not data.get("online") or (isinstance(data.get("hp"), (int, float))
-                                  and data["hp"] <= 0):
+    if not data.get("online") or (isinstance(data.get("hp"), (int, float)) and data["hp"] <= 0):
         reason, detail = "dead", "body_unavailable"
     if reason not in HOLD_RELEASES:
         return "[mc:hold] none"
     return f"[mc:hold] {reason} detail={detail or '?'} release={HOLD_RELEASES[reason]}"
 
 
-def describe_state(data: dict, stance: str = "defend", work: dict | None = None,
-                   journal=None, *, hold: str = "") -> str:
+def describe_state(
+    data: dict, stance: str = "defend", work: dict | None = None, journal=None, *, hold: str = ""
+) -> str:
     if not data.get("online"):
         return "Nanako 现在**不在线** —— 角色没连进服务器，任何动作都做不了。"
 
@@ -260,7 +260,6 @@ def describe_path(task: object) -> str:
     return text
 
 
-
 def describe_inventory(data: dict) -> str:
     lines: list[str] = []
 
@@ -305,7 +304,6 @@ def describe_inventory(data: dict) -> str:
     return "\n".join(lines)
 
 
-
 def describe_threats(data: dict) -> str:
     threats = data.get("threats") or []
     if not threats:
@@ -336,14 +334,24 @@ def describe_threats(data: dict) -> str:
     return "\n".join(lines)
 
 
-
 _COMPASS_CN = {
-    "north": "北", "south": "南", "east": "东", "west": "西",
-    "northeast": "东北", "northwest": "西北",
-    "southeast": "东南", "southwest": "西南",
+    "north": "北",
+    "south": "南",
+    "east": "东",
+    "west": "西",
+    "northeast": "东北",
+    "northwest": "西北",
+    "southeast": "东南",
+    "southwest": "西南",
 }
-_FACE_CN = {"up": "顶面", "down": "底面", "north": "北面", "south": "南面",
-            "east": "东面", "west": "西面"}
+_FACE_CN = {
+    "up": "顶面",
+    "down": "底面",
+    "north": "北面",
+    "south": "南面",
+    "east": "东面",
+    "west": "西面",
+}
 
 
 def describe_look(data: dict, places=None) -> str:
@@ -417,7 +425,6 @@ def describe_look(data: dict, places=None) -> str:
     return "\n".join(lines)
 
 
-
 def describe_around(data: dict, t2: dict | None = None) -> str:
     r"""有 T2 结果时撤去对应能力缺口说明。"""
     if not isinstance(data, dict):
@@ -439,11 +446,18 @@ def describe_around(data: dict, t2: dict | None = None) -> str:
         if counts:
             top = "、".join(
                 f"{str(c.get('id')).removeprefix('minecraft:')} {_num(c.get('n'))}"
-                for c in counts[:6] if isinstance(c, dict)
+                for c in counts[:6]
+                if isinstance(c, dict)
             )
             more = surf.get("distinct")
-            lines.append(f"· 地表成分：{top}"
-                         + (f"（共 {_num(more)} 种）" if isinstance(more, int) and more > len(counts) else ""))
+            lines.append(
+                f"· 地表成分：{top}"
+                + (
+                    f"（共 {_num(more)} 种）"
+                    if isinstance(more, int) and more > len(counts)
+                    else ""
+                )
+            )
         water = surf.get("waterCols")
         if isinstance(water, (int, float)) and water > 0:
             lines.append(f"· 采样里 {_num(water)} 列是水面")
@@ -459,15 +473,18 @@ def describe_around(data: dict, t2: dict | None = None) -> str:
                 continue
             pos = p.get("pos") if isinstance(p.get("pos"), list) else []
             where = f"({_num(pos[0])},{_num(pos[1])},{_num(pos[2])})" if len(pos) == 3 else "?"
-            lines.append(f"  · {str(p.get('id')).removeprefix('minecraft:')} @ {where} 距 {_num(p.get('dist'))} 格")
+            lines.append(
+                f"  · {str(p.get('id')).removeprefix('minecraft:')} @ {where} 距 {_num(p.get('dist'))} 格"
+            )
         if isinstance(total, int) and total > 10:
             lines.append(f"  …（还有 {total - 10} 个）")
         kinds = data.get("poiKind") if isinstance(data.get("poiKind"), dict) else {}
         if kinds:
             by_n = sorted(kinds.items(), key=lambda kv: -kv[1])
-            lines.append("· 按种类：" + "、".join(
-                f"{str(k).removeprefix('minecraft:')}×{_num(v)}" for k, v in by_n[:6]
-            ))
+            lines.append(
+                "· 按种类："
+                + "、".join(f"{str(k).removeprefix('minecraft:')}×{_num(v)}" for k, v in by_n[:6])
+            )
     else:
         lines.append("· 这一片**没有**任何方块实体（箱子/熔炉/刷怪笼…一个都没有）")
 
@@ -505,7 +522,11 @@ def _around_deep(t2: dict | None, done: bool) -> list[str]:
         left = ""
         if isinstance(st.get("ms"), (int, float)) and isinstance(pct, (int, float)) and pct > 1:
             left = f"，大概还要 {max(1, int(st['ms'] / pct * (100 - pct) / 1000))} 秒"
-        head = "· 第二层（全分辨率）**刚刚开扫**" if t2.get("justStarted") else "· 第二层（全分辨率）**正在后台扫**"
+        head = (
+            "· 第二层（全分辨率）**刚刚开扫**"
+            if t2.get("justStarted")
+            else "· 第二层（全分辨率）**正在后台扫**"
+        )
         return [
             f"{head}：{_num(pct, 'g')}%{left}。",
             "  它会找到**没有方块实体的**设施（工作台/铁砧/石切机/织布机/制箭台/堆肥桶/传送门框），"
@@ -537,16 +558,22 @@ def _around_deep(t2: dict | None, done: bool) -> list[str]:
         if not isinstance(t, dict):
             continue
         sid = str(t.get("id") or "").removeprefix("minecraft:")
-        if sid.endswith("_ore") or sid.endswith("_log") or sid.endswith("_wood") or sid.endswith("_stem"):
+        if (
+            sid.endswith("_ore")
+            or sid.endswith("_log")
+            or sid.endswith("_wood")
+            or sid.endswith("_stem")
+        ):
             useful.append(t)
     if useful:
         out.append("  · 露头的矿和木头（**完整计数，不是抽样**）：")
         for t in useful[:12]:
             n = t.get("nearest") or []
             where = f"({_num(n[0])},{_num(n[1])},{_num(n[2])})" if len(n) == 3 else "?"
-            out.append(f"    · {str(t.get('id')).removeprefix('minecraft:')} ×{_num(t.get('n'))} 最近 {where}")
+            out.append(
+                f"    · {str(t.get('id')).removeprefix('minecraft:')} ×{_num(t.get('n'))} 最近 {where}"
+            )
     return out
-
 
 
 def describe_where(data: dict, who: str) -> str:
@@ -554,8 +581,7 @@ def describe_where(data: dict, who: str) -> str:
         return f"查不到 {who}。"
 
     if not data.get("online"):
-        return (f"**{data.get('name') or who} 不在线。**"
-                "（不在线 ≠ 出错 —— 服务端只是没这个人。）")
+        return f"**{data.get('name') or who} 不在线。**（不在线 ≠ 出错 —— 服务端只是没这个人。）"
 
     name = data.get("name") or who
     x, y, z = data.get("x"), data.get("y"), data.get("z")
@@ -563,8 +589,10 @@ def describe_where(data: dict, who: str) -> str:
     if x is None or y is None or z is None:
         return f"{name} 在线，但坐标读不到。"
 
-    lines = [f"**{name}** 在 ({_num(x, '.1f')}, {_num(y, '.1f')}, {_num(z, '.1f')})"
-             + (f" · 维度 {dim}" if dim else "")]
+    lines = [
+        f"**{name}** 在 ({_num(x, '.1f')}, {_num(y, '.1f')}, {_num(z, '.1f')})"
+        + (f" · 维度 {dim}" if dim else "")
+    ]
     hp = data.get("hp")
     if hp is not None:
         lines.append(f"· 血量 {_num(hp, '.1f')}/20")
@@ -575,7 +603,6 @@ def describe_where(data: dict, who: str) -> str:
         lines.append(f"· 离你 **{_num(data.get('distToMe'), 'g')} 格**")
         lines.append("· 想过去就 `mc_goto` 到这个坐标（远的话会用掉不少时间，路上可能遇怪）")
     return "\n".join(lines)
-
 
 
 def describe_catalog(catalog: list[dict]) -> str:
@@ -595,16 +622,29 @@ def _num(value, fmt: str = "g") -> str:
     return format(value, fmt)
 
 
-def state_packet(data: dict, stance: str = "defend", work: dict | None = None,
-                 journal=None, places=None, chat=None, *, log_lines: int = 4,
-                 wiring: bool = True, instincts: str = "", hold: str = "",
-                 hunt: str = "", wander: str = "") -> str:
+def state_packet(
+    data: dict,
+    stance: str = "defend",
+    work: dict | None = None,
+    journal=None,
+    places=None,
+    chat=None,
+    *,
+    log_lines: int = 4,
+    wiring: bool = True,
+    instincts: str = "",
+    hold: str = "",
+    hunt: str = "",
+    wander: str = "",
+) -> str:
     if not isinstance(data, dict) or not data.get("online"):
         return "[mc:body] offline"
 
     lines: list[str] = []
 
-    body = [f"pos={_num(data.get('x'), '.1f')},{_num(data.get('y'), '.1f')},{_num(data.get('z'), '.1f')}"]
+    body = [
+        f"pos={_num(data.get('x'), '.1f')},{_num(data.get('y'), '.1f')},{_num(data.get('z'), '.1f')}"
+    ]
     dim = str(data.get("dim") or "").removeprefix("minecraft:")
     body.append(f"dim={dim or '?'}")
     facing = str(data.get("facing") or "")
@@ -628,7 +668,7 @@ def state_packet(data: dict, stance: str = "defend", work: dict | None = None,
     elif isinstance(rain, bool):
         weather = "clear"
     else:
-        weather = "?"          
+        weather = "?"
     body.append(f"w={weather}")
     # 溺水可能不掉血，仍需报告氧气状态。
     air = data.get("air")
@@ -643,7 +683,9 @@ def state_packet(data: dict, stance: str = "defend", work: dict | None = None,
 
     act = [f"stance={stance}"]
     if isinstance(work, dict) and work.get("running"):
-        act.append(f"task={work.get('name')} {work.get('step')}/{work.get('total')} {work.get('doing')}")
+        act.append(
+            f"task={work.get('name')} {work.get('step')}/{work.get('total')} {work.get('doing')}"
+        )
         if work.get("paused"):
             act.append(f"paused={work['paused']}")
     else:
@@ -665,9 +707,9 @@ def state_packet(data: dict, stance: str = "defend", work: dict | None = None,
 
     if places is not None and len(places) > 0:
         top = places.list()[:5]
-        lines.append("[mc:know] " + " ".join(
-            f"{r['name']}({r['x']:g},{r['y']:g},{r['z']:g})" for r in top
-        ))
+        lines.append(
+            "[mc:know] " + " ".join(f"{r['name']}({r['x']:g},{r['y']:g},{r['z']:g})" for r in top)
+        )
 
     chat_text = chat_section(chat)
     if chat_text:
@@ -689,7 +731,7 @@ WIRING_NOTE = (
     "rain or night, that is the GAME's weather and the GAME's clock, and it tells you "
     "nothing about the real weather or real time where your user is. Never mix the two up. "
     "These are readouts, not someone speaking to you — say what you want, or nothing; "
-    "\"?\" means unreadable, not zero. "
+    '"?" means unreadable, not zero. '
     "In-game public chat reaches you under [mc:chat]; when someone calls your name you are "
     "woken with that line directly, and your reply is then posted to the public chat "
     "automatically (do not call mc_say). You can also pull chat yourself with mc_chat_log. "
@@ -705,7 +747,7 @@ CHAT_LINES = 8
 def chat_section(lines, *, limit: int = CHAT_LINES) -> str:
     if not lines:
         return ""
-    rows = [x for x in lines if isinstance(x, dict)][-max(1, limit):]
+    rows = [x for x in lines if isinstance(x, dict)][-max(1, limit) :]
     if not rows:
         return ""
     parts = []

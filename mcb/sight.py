@@ -3,6 +3,7 @@ r"""图片仅交视觉 provider，主会话只收文字；scp 使用宿主挂载
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import shutil
 import tempfile
 from pathlib import Path
@@ -28,7 +29,6 @@ class SightError(Exception):
 
 
 class Sight:
-
     def __init__(
         self,
         *,
@@ -46,7 +46,6 @@ class Sight:
         self.provider_id = str(provider_id or "").strip()
         self.vision_prompt = str(vision_prompt or "").strip() or VISION_PROMPT
 
-
     async def look(self, question: str = "") -> str:
         r"""抓图和识图两阶段均需捕获 SightError。"""
         try:
@@ -60,31 +59,37 @@ class Sight:
         finally:
             _rm(local)
 
-
     async def _grab(self) -> Path:
         if not self.ssh_host:
             raise SightError("没配 client_ssh_host（游戏客户端在哪台机器上？）")
 
         # sudo 密码走 stdin，避免出现在进程命令行。
         remote = (
-            f"docker exec {self.container} bash -c "
-            f"'DISPLAY=:99 import -window root {REMOTE_PNG}'"
+            f"docker exec {self.container} bash -c 'DISPLAY=:99 import -window root {REMOTE_PNG}'"
         )
         if self.sudo_password:
             remote = f"sudo -S -p '' {remote}"
 
         out, err, code = await _run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-             self.ssh_host, remote],
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", self.ssh_host, remote],
             stdin_data=(self.sudo_password + "\n") if self.sudo_password else None,
         )
         if code != 0:
-            raise SightError(f"截不到图（ssh/docker 返回 {code}）：{(err or out or '').strip()[:200]}")
+            raise SightError(
+                f"截不到图（ssh/docker 返回 {code}）：{(err or out or '').strip()[:200]}"
+            )
 
         local = Path(tempfile.gettempdir()) / "mcb_look.png"
         out, err, code = await _run(
-            ["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-             f"{self.ssh_host}:{HOST_PNG}", str(local)],
+            [
+                "scp",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=10",
+                f"{self.ssh_host}:{HOST_PNG}",
+                str(local),
+            ],
         )
         if code != 0 or not local.exists():
             raise SightError(f"图传不回来（scp 返回 {code}）：{(err or out or '').strip()[:200]}")
@@ -93,7 +98,6 @@ class Sight:
             raise SightError(f"传回来的图太小（{size} 字节）—— 她那边可能没在渲染")
         logger.info(f"[mc_body] 👁 截到一张图：{size} 字节")
         return local
-
 
     async def _describe(self, image: Path, question: str) -> str:
         provider = self._pick_provider()
@@ -107,7 +111,7 @@ class Sight:
                 provider.text_chat(prompt=prompt, image_urls=[str(image)]),
                 timeout=VISION_TIMEOUT,
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return f"识图模型 {VISION_TIMEOUT:.0f} 秒没回 —— 图太大或者模型卡了。"
         except Exception as exc:  # noqa: BLE001
             return f"识图失败：{exc}"
@@ -151,10 +155,9 @@ class Sight:
         return fallback
 
 
-
-
-async def _run(argv: list[str], *, stdin_data: str | None = None,
-               timeout: float = SSH_TIMEOUT) -> tuple[str, str, int]:
+async def _run(
+    argv: list[str], *, stdin_data: str | None = None, timeout: float = SSH_TIMEOUT
+) -> tuple[str, str, int]:
     try:
         proc = await asyncio.create_subprocess_exec(
             *argv,
@@ -169,10 +172,14 @@ async def _run(argv: list[str], *, stdin_data: str | None = None,
         out, err = await asyncio.wait_for(
             proc.communicate(stdin_data.encode() if stdin_data else None), timeout=timeout
         )
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         return "", f"{argv[0]} 超时（{timeout:.0f} 秒）", -1
-    return (out or b"").decode("utf-8", "replace"), (err or b"").decode("utf-8", "replace"), proc.returncode
+    return (
+        (out or b"").decode("utf-8", "replace"),
+        (err or b"").decode("utf-8", "replace"),
+        proc.returncode,
+    )
 
 
 def _provider_blob(p: object) -> str:
@@ -181,7 +188,8 @@ def _provider_blob(p: object) -> str:
     for attr in ("provider_config", "meta", "model", "name", "id", "provider_type"):
         try:
             val = getattr(p, attr, None)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001, S112
+            logger.debug(f"[mc_body] 读取 provider 属性 {attr} 失败：{exc}")
             continue
         if val:
             parts.append(str(val)[:200])
@@ -189,10 +197,8 @@ def _provider_blob(p: object) -> str:
 
 
 def _rm(path: Path) -> None:
-    try:
+    with contextlib.suppress(OSError):
         path.unlink(missing_ok=True)
-    except Exception:  # noqa: BLE001
-        pass
 
 
 def ssh_available() -> bool:

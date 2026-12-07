@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -39,8 +38,7 @@ class BridgeError(RuntimeError):
     """
 
 
-def parse_envelope(raw: str, *, request: str | None = None,
-                   action: str | None = None) -> dict:
+def parse_envelope(raw: str, *, request: str | None = None, action: str | None = None) -> dict:
     text = (raw or "").strip()
     objects = []
     decoder = json.JSONDecoder()
@@ -59,9 +57,12 @@ def parse_envelope(raw: str, *, request: str | None = None,
             raise BridgeError("桥回执类型不合法，未确认命令结果")
         objects.append(obj)
         offset = len(text) - len(body) + used
-    matches = [obj for obj in objects
-               if (request is None or obj.get("request") == request)
-               and (action is None or obj.get("action") == action)]
+    matches = [
+        obj
+        for obj in objects
+        if (request is None or obj.get("request") == request)
+        and (action is None or obj.get("action") == action)
+    ]
     if len(matches) != 1:
         raise BridgeError("桥回执缺失或不唯一，未确认命令结果；不自动重发")
     return matches[0]
@@ -75,18 +76,17 @@ def _looks_complete(text: str) -> bool:
         if not remaining.startswith(ENVELOPE_PREFIX):
             return False
         try:
-            obj, used = decoder.raw_decode(remaining[len(ENVELOPE_PREFIX):])
+            obj, used = decoder.raw_decode(remaining[len(ENVELOPE_PREFIX) :])
         except json.JSONDecodeError:
             return False
         if not isinstance(obj, dict) or type(obj.get("ok")) is not bool:
             return False
         found = True
-        remaining = remaining[len(ENVELOPE_PREFIX) + used:].strip()
+        remaining = remaining[len(ENVELOPE_PREFIX) + used :].strip()
     return found
 
 
 class RconBridge:
-
     def __init__(
         self,
         host: str,
@@ -103,7 +103,7 @@ class RconBridge:
         self.connect_timeout = connect_timeout
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
-        self._buf = bytearray()   
+        self._buf = bytearray()
         self._request_id = 0
         self._lock = asyncio.Lock()
 
@@ -125,7 +125,7 @@ class RconBridge:
             except (BridgeError, asyncio.CancelledError):
                 await self._drop_locked()
                 raise
-            except asyncio.TimeoutError as exc:
+            except TimeoutError as exc:
                 await self._drop_locked()
                 raise BridgeError(
                     f"RCON 命令超时（{self.timeout:g} 秒）：{command}。"
@@ -133,9 +133,7 @@ class RconBridge:
                 ) from exc
             except Exception as exc:  # noqa: BLE001 - 一律转成可读原因
                 await self._drop_locked()
-                raise BridgeError(
-                    f"RCON 命令失败（{type(exc).__name__}）：{exc}"
-                ) from exc
+                raise BridgeError(f"RCON 命令失败（{type(exc).__name__}）：{exc}") from exc
 
     async def ping(self) -> str:
         return await self.run("mcb ping")
@@ -159,7 +157,11 @@ class RconBridge:
             data = receipt.get("data") or {}
             state = data.get("state")
             if not receipt.get("ok") or state in ("failed", "unknown"):
-                return {"ok": False, "action": "say", "error": "说话执行未确认，不自动重发：" + str(data.get("error") or state)}
+                return {
+                    "ok": False,
+                    "action": "say",
+                    "error": "说话执行未确认，不自动重发：" + str(data.get("error") or state),
+                }
             if state == "executed":
                 reply["data"]["executed"] = True
                 return reply
@@ -169,7 +171,6 @@ class RconBridge:
     async def close(self) -> None:
         async with self._lock:
             await self._drop_locked()
-
 
     async def _connect_locked(self) -> None:
         if self._writer is not None:
@@ -204,16 +205,16 @@ class RconBridge:
         await self._write_locked(pid, _TYPE_COMMAND, command)
 
         parts: list[str] = []
-        wait = self.timeout   
+        wait = self.timeout
         seen = 0
         deadline = asyncio.get_running_loop().time() + self.timeout
         while seen < _MAX_PACKETS:
             remaining = deadline - asyncio.get_running_loop().time()
             if remaining <= 0:
-                raise asyncio.TimeoutError
+                raise TimeoutError
             try:
                 body, rid = await self._read_packet(min(wait, remaining))
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 if not parts or self._buf:
                     raise
                 break
@@ -237,7 +238,7 @@ class RconBridge:
             try:
                 await self._read_packet(_CONNECT_DRAIN_SECONDS)
                 dropped += 1
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 break
             except (BridgeError, ConnectionError, OSError):
                 break
@@ -272,14 +273,11 @@ class RconBridge:
         r"""超时保留已收字节，供下次继续。"""
         assert self._reader is not None
         while len(self._buf) < need:
-            try:
-                chunk = await asyncio.wait_for(self._reader.read(65536), timeout)
-            except asyncio.TimeoutError:
-                raise
+            chunk = await asyncio.wait_for(self._reader.read(65536), timeout)
             if not chunk:
                 raise BridgeError("RCON 连接被服务端关闭了")
             self._buf += chunk
-            timeout = _BODY_TIMEOUT   
+            timeout = _BODY_TIMEOUT
         out = bytes(self._buf[:need])
         if consume:
             del self._buf[:need]

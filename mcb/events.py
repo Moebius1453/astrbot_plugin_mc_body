@@ -19,33 +19,34 @@ KEEP = 60
 
 MAX_BACKOFF_SECONDS = 30.0
 
+
 class Joins:
     r"""声明事件随哪次调用进入上下文。"""
 
-    ANY = "any"      
-    OWN = "own"      
-    NONE = "none"    
+    ANY = "any"
+    OWN = "own"
+    NONE = "none"
 
 
 @dataclass(frozen=True)
 class KindSpec:
     r"""事件类型集中声明投递属性，避免分散判断。来源：Numen EventTypes。"""
 
-    label: str                    
-    wakes: bool                   
-    joins: str                    
-    cleared_by_interrupt: bool    
-    to_model: bool = True         
+    label: str
+    wakes: bool
+    joins: str
+    cleared_by_interrupt: bool
+    to_model: bool = True
 
 
 # 后三列尚无消费者，只是声明，不改变投递行为。
 _KINDS: dict[str, KindSpec] = {
-    "hurt":  KindSpec("挨打", False, Joins.ANY,  False),
-    "hit":   KindSpec("出手", False, Joins.ANY,  False),
-    "death": KindSpec("死亡", False, Joins.ANY,  False),
-    "join":  KindSpec("进服", False, Joins.OWN,  False),
-    "leave": KindSpec("退服", False, Joins.OWN,  False),
-    "inv":   KindSpec("背包", False, Joins.ANY,  False),
+    "hurt": KindSpec("挨打", False, Joins.ANY, False),
+    "hit": KindSpec("出手", False, Joins.ANY, False),
+    "death": KindSpec("死亡", False, Joins.ANY, False),
+    "join": KindSpec("进服", False, Joins.OWN, False),
+    "leave": KindSpec("退服", False, Joins.OWN, False),
+    "inv": KindSpec("背包", False, Joins.ANY, False),
     "permission": KindSpec("权限", False, Joins.ANY, False),
 }
 
@@ -55,9 +56,17 @@ STALE_AFTER = 600.0
 
 
 class EventFeed:
-
-    def __init__(self, bridge, journal=None, *, poll_interval: float = POLL_INTERVAL,
-                 keep: int = KEEP, on_permission=None, on_event=None, on_tick=None) -> None:
+    def __init__(
+        self,
+        bridge,
+        journal=None,
+        *,
+        poll_interval: float = POLL_INTERVAL,
+        keep: int = KEEP,
+        on_permission=None,
+        on_event=None,
+        on_tick=None,
+    ) -> None:
         self.bridge = bridge
         self.journal = journal
         self.on_permission = on_permission
@@ -76,7 +85,6 @@ class EventFeed:
         # 首次从当前 max 建游标，避免重灌历史。
         self._primed = False
 
-
     def start(self) -> None:
         if self._task is not None:
             return
@@ -93,7 +101,6 @@ class EventFeed:
             await task
         logger.info("[mc_body] 事件流已停止")
 
-
     async def _loop(self) -> None:
         while True:
             try:
@@ -104,8 +111,9 @@ class EventFeed:
                 raise
             except Exception as exc:  # noqa: BLE001 - 隧道断/服务端忙都走这里
                 self._fail_streak += 1
-                delay = min(MAX_BACKOFF_SECONDS,
-                            self.poll_interval * (2 ** min(self._fail_streak, 5)))
+                delay = min(
+                    MAX_BACKOFF_SECONDS, self.poll_interval * (2 ** min(self._fail_streak, 5))
+                )
                 if self._fail_streak in (1, 5, 20):
                     logger.warning(
                         f"[mc_body] 事件流第 {self._fail_streak} 次失败（{exc}），"
@@ -126,7 +134,7 @@ class EventFeed:
         if not reply.get("ok"):
             raise RuntimeError(reply.get("error") or "mcb events 返回失败")
         data = reply.get("data") or {}
-        for raw in (data.get("lines") or []):
+        for raw in data.get("lines") or []:
             fresh = isinstance(raw, dict) and _as_int(raw.get("seq")) > self._last_seq
             self._absorb(raw)
             if not fresh:
@@ -153,7 +161,6 @@ class EventFeed:
         if self.on_tick is not None:
             with contextlib.suppress(Exception):
                 await self.on_tick()
-
 
     async def _poll_inventory(self) -> None:
         r"""Inventory.add 绕过槽位监听，需快照 diff；按物品 ID 聚合。"""
@@ -186,7 +193,7 @@ class EventFeed:
                     cur[iid] = cur.get(iid, 0) + n
 
         if self._inv_snap is None:
-            self._inv_snap = cur        
+            self._inv_snap = cur
             return
 
         got: list[str] = []
@@ -210,7 +217,6 @@ class EventFeed:
             bits.append("失去 " + "、".join(sorted(lost)))
         self._absorb({"kind": "inv", "who": "", "text": " · ".join(bits)})
 
-
     def _absorb(self, raw: object) -> None:
         if not isinstance(raw, dict):
             return
@@ -225,17 +231,24 @@ class EventFeed:
             return
 
         line = _describe(kind, who, raw, text)
-        self._recent.append({"seq": seq, "kind": kind, "who": who, "text": text,
-                             "line": line, "t": time.monotonic()})
+        self._recent.append(
+            {
+                "seq": seq,
+                "kind": kind,
+                "who": who,
+                "text": text,
+                "line": line,
+                "t": time.monotonic(),
+            }
+        )
         while len(self._recent) > self.keep:
             self._recent.pop(0)
             self._dropped += 1
         if self.journal is not None:
             self.journal.add("body", line)
 
-
     def recent(self, n: int = 20) -> list[dict]:
-        return self._recent[-max(1, int(n)):]
+        return self._recent[-max(1, int(n)) :]
 
     def render(self, n: int = 20) -> str:
         rows = self.recent(n)
@@ -247,8 +260,6 @@ class EventFeed:
             # 报告挤掉的条数，避免把片段误当完整历史。
             lines.insert(0, f"（更早的约 {self._dropped} 条已经挤掉了，这只是最近的一段）")
         return "\n".join(lines)
-
-
 
 
 def _describe(kind: str, who: str, raw: dict, text: str) -> str:

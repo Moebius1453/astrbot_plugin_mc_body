@@ -10,14 +10,19 @@ from astrbot.api import logger
 
 # 层级固定，层内不设分数。
 
-LEVEL_REFLEX = 0     
-LEVEL_USER = 10      
-LEVEL_COMBAT = 15    
-LEVEL_TASK = 20      
-LEVEL_IDLE = 30      
+LEVEL_REFLEX = 0
+LEVEL_USER = 10
+LEVEL_COMBAT = 15
+LEVEL_TASK = 20
+LEVEL_IDLE = 30
 
-_LEVEL_CN = {LEVEL_REFLEX: "反射", LEVEL_USER: "用户", LEVEL_COMBAT: "战斗",
-             LEVEL_TASK: "任务", LEVEL_IDLE: "闲逛"}
+_LEVEL_CN = {
+    LEVEL_REFLEX: "反射",
+    LEVEL_USER: "用户",
+    LEVEL_COMBAT: "战斗",
+    LEVEL_TASK: "任务",
+    LEVEL_IDLE: "闲逛",
+}
 
 # 保命可抢占用户；追怪只能抢占任务。
 
@@ -34,8 +39,15 @@ ACTIVE_STATUSES = frozenset({"moving", "following-idle"})
 class _Claim:
     __slots__ = ("level", "owner", "cmd", "note", "expire_at", "ttl", "token", "no_break")
 
-    def __init__(self, level: int, owner: str, cmd: str | None, note: str,
-                 expire_at: float | None = None, ttl: float | None = None) -> None:
+    def __init__(
+        self,
+        level: int,
+        owner: str,
+        cmd: str | None,
+        note: str,
+        expire_at: float | None = None,
+        ttl: float | None = None,
+    ) -> None:
         self.level = level
         self.owner = owner
         self.cmd = cmd
@@ -47,7 +59,6 @@ class _Claim:
 
 
 class Arbiter:
-
     def __init__(self, call) -> None:
         self._call = call
         self._walk: list[_Claim] = []
@@ -57,10 +68,16 @@ class Arbiter:
         # 保留下发错误，供工具返回失败原因。
         self.last_error: str | None = None
 
-
-    async def claim_walk(self, level: int, owner: str, cmd: str | None,
-                         note: str = "", ttl: float | None = None, *,
-                         no_break: bool = False) -> None:
+    async def claim_walk(
+        self,
+        level: int,
+        owner: str,
+        cmd: str | None,
+        note: str = "",
+        ttl: float | None = None,
+        *,
+        no_break: bool = False,
+    ) -> None:
         r"""cmd=None 是抢占并停下，不是释放；反射必须显式传 ttl。"""
         if ttl is None:
             if level <= LEVEL_REFLEX:
@@ -99,7 +116,7 @@ class Arbiter:
         now = time.monotonic()
         dt = now - self._ttl_clock
         self._ttl_clock = now
-        if dt < 0:                       
+        if dt < 0:
             dt = 0.0
         active = str(status or "") in ACTIVE_STATUSES
         for i, c in enumerate(self._walk):
@@ -109,17 +126,15 @@ class Arbiter:
                 if active and c.cmd is not None:
                     c.expire_at = now + (c.ttl or USER_TTL)
             else:
-                c.expire_at += dt        
+                c.expire_at += dt
 
     async def expire_stale(self) -> list[str]:
         r"""调用方须周期调用，不在此另起定时器。"""
         now = time.monotonic()
-        stale = [c.owner for c in self._walk
-                 if c.expire_at is not None and c.expire_at <= now]
+        stale = [c.owner for c in self._walk if c.expire_at is not None and c.expire_at <= now]
         if not stale:
             return []
-        self._walk = [c for c in self._walk
-                      if not (c.expire_at is not None and c.expire_at <= now)]
+        self._walk = [c for c in self._walk if not (c.expire_at is not None and c.expire_at <= now)]
         logger.info(f"[mc_body] walk 声明到期自动让位：{stale}")
         await self._sync_walk("ttl-expired")
         return stale
@@ -132,8 +147,9 @@ class Arbiter:
         await self._sync_walk("release:" + owner)
 
     def rejected_claim(self, token: str) -> _Claim | None:
-        return next((c for c in self._walk
-                     if c.token == token and token and c.level >= LEVEL_USER), None)
+        return next(
+            (c for c in self._walk if c.token == token and token and c.level >= LEVEL_USER), None
+        )
 
     async def reject_walk(self, token: str) -> str | None:
         claim = self.rejected_claim(token)
@@ -156,8 +172,7 @@ class Arbiter:
         cmd = "mcb stop"
         if want:
             top.token = uuid.uuid4().hex
-            payload = {"token": top.token, "owner": top.owner, "cmd": want,
-                       "noBreak": top.no_break}
+            payload = {"token": top.token, "owner": top.owner, "cmd": want, "noBreak": top.no_break}
             cmd = "mcb walk " + json.dumps(payload, ensure_ascii=True)
         self.last_error = None
         try:
@@ -173,10 +188,11 @@ class Arbiter:
         self._walk_applied = want
         self._walk_applied_claim = top
         held = f"{_LEVEL_CN.get(top.level, top.level)}:{top.owner}" if top else "空闲"
-        logger.info(f"[mc_body] walk 通道 -> {held}"
-                    + (f"（{top.cmd}）" if top and top.cmd else "（停）")
-                    + f"  [{why}]")
-
+        logger.info(
+            f"[mc_body] walk 通道 -> {held}"
+            + (f"（{top.cmd}）" if top and top.cmd else "（停）")
+            + f"  [{why}]"
+        )
 
     def render(self) -> str:
         top = self.walk_holder()
@@ -197,10 +213,12 @@ class Arbiter:
             ttl = ""
             if c.expire_at is not None:
                 ttl = f"（还剩 {max(0.0, c.expire_at - now):.0f}s）"
-            out.append(f"  [{lv}] {c.owner}：{c.cmd or '（停）'}{ttl}"
-                       + (f" —— {c.note}" if c.note else "") + f" {mark}")
+            out.append(
+                f"  [{lv}] {c.owner}：{c.cmd or '（停）'}{ttl}"
+                + (f" —— {c.note}" if c.note else "")
+                + f" {mark}"
+            )
         return "walk 通道：\n" + "\n".join(out)
-
 
     async def clear_user_and_task(self) -> int:
         r"""不撤保命声明，避免用户停止指令中断逃跑。"""

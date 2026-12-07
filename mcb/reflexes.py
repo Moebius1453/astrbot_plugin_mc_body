@@ -10,10 +10,10 @@ class Instinct:
     r"""trigger / action 是进入模型提示词的英文能力说明。"""
 
     id: str
-    trigger: str                  
-    action: str                   
-    config_key: str | None = None 
-    tunable: str = ""             
+    trigger: str
+    action: str
+    config_key: str | None = None
+    tunable: str = ""
 
 
 # 名册用于能力自述，必须与实际反射保持一致。
@@ -29,7 +29,7 @@ INSTINCTS: tuple[Instinct, ...] = (
         id="combat",
         trigger="you take damage (hp went down), or a hostile is aiming at you",
         action="stops whatever you were doing, enters combat; it attacks what is in reach and "
-               "closes the distance to whatever is actually attacking you",
+        "closes the distance to whatever is actually attacking you",
         config_key=None,
     ),
     Instinct(

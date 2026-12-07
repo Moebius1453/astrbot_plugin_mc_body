@@ -10,7 +10,7 @@ from astrbot.api import logger
 
 from .arbiter import LEVEL_IDLE
 
-OWNER = "idle"          
+OWNER = "idle"
 
 # TTL 覆盖寻路停顿；实际移动由 renew_active 续期。
 WANDER_TTL = 20.0
@@ -20,7 +20,6 @@ MIN_STEP = 3.0
 
 
 class IdleGuard:
-
     def __init__(
         self,
         bridge,
@@ -44,10 +43,9 @@ class IdleGuard:
         self.owner_name = str(owner_name or "").strip()
         self.journal = journal
 
-        self._quiet_since: float | None = None   
+        self._quiet_since: float | None = None
         self._target: tuple[int, int] | None = None
         self._rand = random.Random()
-
 
     def bind_arbiter(self, arbiter) -> None:
         self.arbiter = arbiter
@@ -70,7 +68,6 @@ class IdleGuard:
         waited = time.monotonic() - self._quiet_since
         left = max(0.0, self.after_seconds - waited)
         return f"wander=waiting({left:.0f}s)"
-
 
     async def tick(self, data: dict) -> None:
         if not self.enabled or self.arbiter is None:
@@ -111,7 +108,6 @@ class IdleGuard:
             return
         await self.arbiter.touch_walk(OWNER, WANDER_TTL)
 
-
     def _can_wander(self, data: dict) -> bool:
         if data.get("inWater") or data.get("underWater"):
             return False
@@ -119,11 +115,12 @@ class IdleGuard:
             return False
         y = data.get("y")
         surf = data.get("surfY")
-        if isinstance(y, (int, float)) and isinstance(surf, (int, float)):
-            # allowBreak 开启时地下闲逛可能凿穿地形。
-            if float(y) < float(surf) - 1.5:
-                return False
-        return True
+        # allowBreak 开启时地下闲逛可能凿穿地形。
+        return not (
+            isinstance(y, (int, float))
+            and isinstance(surf, (int, float))
+            and float(y) < float(surf) - 1.5
+        )
 
     def _pick_target(self, data: dict, owner_dist: float | None) -> tuple[int, int] | None:
         try:

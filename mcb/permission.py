@@ -11,13 +11,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-
 class Mode:
     r"""每个同伴独立设置权限模式。"""
 
-    ASK = "ask"          
-    BYPASS = "bypass"    
-    OBSERVE = "observe"  
+    ASK = "ask"
+    BYPASS = "bypass"
+    OBSERVE = "observe"
 
     ALL = (ASK, BYPASS, OBSERVE)
 
@@ -27,10 +26,7 @@ class Mode:
         return low if low in Mode.ALL else Mode.ASK
 
 
-
-
 class Kind:
-
     BREAK = "break"
     PLACE = "place"
     ATTACK = "attack"
@@ -59,8 +55,6 @@ class Action:
         return None
 
 
-
-
 @dataclass
 class Facts:
     """裁决一个动作要用到的事实。全部由调用方问服务端拿到，这里只做搬运。
@@ -69,22 +63,22 @@ class Facts:
     信号函数再按"哪种答案更保守"决定拿 None 怎么办。
     """
 
-    actor: str = ""                    
+    actor: str = ""
     pos: tuple[int, int, int] | None = None
     dim: str = ""
-    block: str | None = None           
-    placed_by: str | None = None       
-    placed_name: str = ""              
-    block_entity: bool = False         
-    contents: bool | None = None       # 内容未知按有内容处理。
-    near_placed: bool | None = None    # 邻域未知按有放置处理。
-    entity_owned: bool | None = None   
-    entity_named: bool | None = None   
+    block: str | None = None
+    placed_by: str | None = None
+    placed_name: str = ""
+    block_entity: bool = False
+    contents: bool | None = None  # 内容未知按有内容处理。
+    near_placed: bool | None = None  # 邻域未知按有放置处理。
+    entity_owned: bool | None = None
+    entity_named: bool | None = None
     entity_villager: bool | None = None
     entity_hostile: bool | None = None
 
     @classmethod
-    def from_placed_reply(cls, reply: dict, actor: str = "") -> "Facts":
+    def from_placed_reply(cls, reply: dict, actor: str = "") -> Facts:
         r"""placed=None 既可能天然，也可能旧记录因方块变化被清理。"""
         if not isinstance(reply, dict):
             return cls(actor=actor)
@@ -112,7 +106,7 @@ class Facts:
         )
 
     @classmethod
-    def from_attack_reply(cls, reply: dict, actor: str = "") -> "Facts":
+    def from_attack_reply(cls, reply: dict, actor: str = "") -> Facts:
         r"""ownerVia=absent 表示无主人概念；未读到 ownerVia 则未知。"""
         if not isinstance(reply, dict):
             return cls(actor=actor)
@@ -141,7 +135,7 @@ class Signal:
     name: str
     label: str
     irreversible: bool
-    test: object  
+    test: object
 
 
 def _placed(a: Action, f: Facts) -> bool:
@@ -185,13 +179,15 @@ def _hostile(a: Action, f: Facts) -> bool:
     return bool(f.entity_hostile)
 
 
-HAZARD_ITEMS = frozenset({
-    "minecraft:lava_bucket",
-    "minecraft:flint_and_steel",
-    "minecraft:fire_charge",
-    "minecraft:tnt",
-    "minecraft:water_bucket",
-})
+HAZARD_ITEMS = frozenset(
+    {
+        "minecraft:lava_bucket",
+        "minecraft:flint_and_steel",
+        "minecraft:fire_charge",
+        "minecraft:tnt",
+        "minecraft:water_bucket",
+    }
+)
 
 
 def _hazard_item(a: Action, f: Facts) -> bool:
@@ -199,7 +195,8 @@ def _hazard_item(a: Action, f: Facts) -> bool:
 
 
 SIGNALS: dict[str, Signal] = {
-    s.name: s for s in (
+    s.name: s
+    for s in (
         Signal("placed", "是别人放置的方块", False, _placed),
         Signal("self_placed", "是她自己放的方块", False, _self_placed),
         Signal("block_entity", "带方块实体（容器或设施）", False, _block_entity),
@@ -212,8 +209,6 @@ SIGNALS: dict[str, Signal] = {
         Signal("hazard_item", "是会烧会炸会淹的危险物品", False, _hazard_item),
     )
 }
-
-
 
 
 class VerdictKind:
@@ -255,14 +250,13 @@ ALLOWED = Verdict(VerdictKind.ALLOW)
 # 规则格式为动作(项 & 项 & !项)。
 
 
-
 class RuleError(ValueError):
     """规则写错了。消息要说清哪儿错、认得的有哪些。"""
 
 
 @dataclass(frozen=True)
 class _Term:
-    type: str          
+    type: str
     negated: bool
     signal: Signal | None = None
     id: str | None = None
@@ -293,11 +287,11 @@ class _Term:
 @dataclass(frozen=True)
 class Rule:
     text: str
-    kind: str | None            
+    kind: str | None
     terms: tuple[_Term, ...]
 
     @staticmethod
-    def parse(raw: str) -> "Rule":
+    def parse(raw: str) -> Rule:
         text = (raw or "").strip()
         open_at = text.find("(")
         if open_at <= 0 or not text.endswith(")"):
@@ -313,7 +307,7 @@ class Rule:
                     f"认得的动词是 {'、'.join(Kind.ALL)}，或者用 * 表示任何动作"
                 )
             kind = verb
-        inner = text[open_at + 1:-1].strip()
+        inner = text[open_at + 1 : -1].strip()
         if not inner:
             raise RuleError(f"规则至少要有一个项（写 * 表示任何）：{raw!r}")
         terms = tuple(_parse_term(piece.strip(), raw) for piece in inner.split("&"))
@@ -326,8 +320,7 @@ class Rule:
 
     def irreversible(self) -> bool:
         return any(
-            not t.negated and t.type == "signal" and t.signal is not None
-            and t.signal.irreversible
+            not t.negated and t.type == "signal" and t.signal is not None and t.signal.irreversible
             for t in self.terms
         )
 
@@ -390,12 +383,10 @@ FACTORY_ASK = (
     "attack(villager)",
     "place(hazard_item)",
     # 容器取物默认询问。
-    
     "take(*)",
 )
 
 # 邻域查询不可用，危险放置统一询问。
-
 
 
 @dataclass
@@ -407,11 +398,11 @@ class RuleSet:
     ask: tuple[Rule, ...] = ()
 
     @staticmethod
-    def factory() -> "RuleSet":
+    def factory() -> RuleSet:
         return _FACTORY
 
     @staticmethod
-    def parse_rows(deny=(), allow=(), ask=()) -> "RuleSet":
+    def parse_rows(deny=(), allow=(), ask=()) -> RuleSet:
         return RuleSet(
             deny=tuple(Rule.parse(r) for r in deny),
             allow=tuple(Rule.parse(r) for r in allow),
@@ -446,14 +437,12 @@ def load_owner_rules(path: str | Path) -> RuleSet:
         return EMPTY
     raw = json.loads(text)
     if not isinstance(raw, dict):
-        raise RuleError("主人规则文件要是一个对象：{\"deny\": [...], \"allow\": [...], \"ask\": [...]}")
+        raise RuleError('主人规则文件要是一个对象：{"deny": [...], "allow": [...], "ask": [...]}')
     return RuleSet.parse_rows(
         deny=raw.get("deny") or (),
         allow=raw.get("allow") or (),
         ask=raw.get("ask") or (),
     )
-
-
 
 
 @dataclass

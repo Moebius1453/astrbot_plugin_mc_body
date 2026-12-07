@@ -75,12 +75,13 @@ def for_wire(messages) -> list:
                 if tid and tid not in seen:
                     out.append(_copy(messages[j]))
                     seen.add(tid)
-                j += 1              
+                j += 1
             for call in _tool_calls(msg):
                 cid = _call_id(call)
                 if cid and cid not in seen:
-                    out.append({"role": "tool", "tool_call_id": cid,
-                                "content": CLOSED_BEFORE_RESULT})
+                    out.append(
+                        {"role": "tool", "tool_call_id": cid, "content": CLOSED_BEFORE_RESULT}
+                    )
                     seen.add(cid)
             i = j
             continue

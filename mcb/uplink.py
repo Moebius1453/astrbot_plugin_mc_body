@@ -67,7 +67,6 @@ def provider_settings_to_build_kwargs(cfg: dict) -> dict:
 
 
 class ChatUplink:
-
     def __init__(
         self,
         bridge,
@@ -94,11 +93,11 @@ class ChatUplink:
 
         self._task: asyncio.Task | None = None
         self._last_seq = 0
-        self._ambient: list[str] = []       
-        self._ambient_dropped = 0            
+        self._ambient: list[str] = []
+        self._ambient_dropped = 0
         self._ambient_trimmed = 0
-        self._recent_self: list[str] = []   
-        self._busy = asyncio.Lock()         
+        self._recent_self: list[str] = []
+        self._busy = asyncio.Lock()
         self._pending: deque[tuple[str, str | None]] = deque()
         self._failed: list[tuple[str, str | None]] = []
         self._active = False
@@ -115,8 +114,10 @@ class ChatUplink:
 
     def render(self) -> str:
         queued = len(self._pending) - int(self._active and bool(self._pending))
-        text = (f"[mc:uplink] active={str(self._active).lower()} queued={queued} "
-                f"failed={len(self._failed)}")
+        text = (
+            f"[mc:uplink] active={str(self._active).lower()} queued={queued} "
+            f"failed={len(self._failed)}"
+        )
         if self._failed:
             text += " | 有失败或中断轮次待人工核对，未自动重试；不要据此重跑旧指令"
         return text
@@ -125,18 +126,26 @@ class ChatUplink:
         if self._state_path is None or not self._state_path.exists():
             return
         raw = json.loads(self._state_path.read_text(encoding="utf-8"))
-        if (not isinstance(raw, dict) or raw.get("umo") != self.umo
-                or type(raw.get("last_seq")) is not int or raw["last_seq"] < 0
-                or type(raw.get("dropped")) is not int or raw["dropped"] < 0
-                or not isinstance(raw.get("ambient"), list)
-                or not all(isinstance(v, str) for v in raw["ambient"])
-                or type(raw.get("active")) is not bool
-                or not isinstance(raw.get("pending"), list)
-                or not isinstance(raw.get("failed"), list)
-                or not all(isinstance(v, list) and len(v) == 2
-                           and isinstance(v[0], str)
-                           and (v[1] is None or isinstance(v[1], str))
-                           for v in raw["pending"] + raw["failed"])):
+        if (
+            not isinstance(raw, dict)
+            or raw.get("umo") != self.umo
+            or type(raw.get("last_seq")) is not int
+            or raw["last_seq"] < 0
+            or type(raw.get("dropped")) is not int
+            or raw["dropped"] < 0
+            or not isinstance(raw.get("ambient"), list)
+            or not all(isinstance(v, str) for v in raw["ambient"])
+            or type(raw.get("active")) is not bool
+            or not isinstance(raw.get("pending"), list)
+            or not isinstance(raw.get("failed"), list)
+            or not all(
+                isinstance(v, list)
+                and len(v) == 2
+                and isinstance(v[0], str)
+                and (v[1] is None or isinstance(v[1], str))
+                for v in raw["pending"] + raw["failed"]
+            )
+        ):
             raise ValueError("聊天消费状态类型或会话不匹配，拒绝覆盖")
         self._last_seq = raw["last_seq"]
         self._ambient = raw["ambient"]
@@ -150,15 +159,19 @@ class ChatUplink:
     def _save_state(self) -> None:
         if self._state_path is None:
             return
-        state = {"umo": self.umo, "last_seq": self._last_seq,
-                 "ambient": self._ambient, "dropped": self._ambient_dropped,
-                 "pending": list(self._pending), "failed": self._failed,
-                 "active": self._active}
+        state = {
+            "umo": self.umo,
+            "last_seq": self._last_seq,
+            "ambient": self._ambient,
+            "dropped": self._ambient_dropped,
+            "pending": list(self._pending),
+            "failed": self._failed,
+            "active": self._active,
+        }
         self._state_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self._state_path.with_suffix(".tmp")
         temporary.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
         temporary.replace(self._state_path)
-
 
     def start(self) -> None:
         if self._task is not None:
@@ -189,7 +202,6 @@ class ChatUplink:
                 await self._wake_task
         self._save_state()
         logger.info("[mc_body] 聊天上行已停止")
-
 
     async def _loop(self) -> None:
         while True:
@@ -222,7 +234,9 @@ class ChatUplink:
         max_seq = _as_int(data.get("max"))
 
         if max_seq < self._last_seq:
-            logger.warning(f"[mc_body] 服务端聊天 seq 从 {self._last_seq} 退回 {max_seq}，重新取聊天")
+            logger.warning(
+                f"[mc_body] 服务端聊天 seq 从 {self._last_seq} 退回 {max_seq}，重新取聊天"
+            )
             self._last_seq = 0
             self._save_state()
             self._kick_wakes()
@@ -268,18 +282,19 @@ class ChatUplink:
         self._save_state()
         self._kick_wakes()
 
-
     def _is_wake(self, text: str) -> bool:
         low = text.strip().lower()
         if not low:
             return False
         return not self.require_wake_keyword or any(kw.lower() in low for kw in self.wake_keywords)
 
-
     def _kick_wakes(self) -> None:
-        if (self._stopping or not self._pending
-                or asyncio.get_running_loop().time() < self._retry_at
-                or (self._wake_task is not None and not self._wake_task.done())):
+        if (
+            self._stopping
+            or not self._pending
+            or asyncio.get_running_loop().time() < self._retry_at
+            or (self._wake_task is not None and not self._wake_task.done())
+        ):
             return
         self._wake_task = asyncio.create_task(self._drain_wakes(), name="mc_body_wakes")
         self._wake_task.add_done_callback(self._wake_done)
@@ -334,10 +349,7 @@ class ChatUplink:
         dropped_before = self._ambient_dropped
         self.hold_reason = None
         self.hold_detail = ""
-        if prompt is None:
-            prompt = self._build_prompt(trigger)
-        else:
-            prompt = self._with_ambient(prompt)
+        prompt = self._build_prompt(trigger) if prompt is None else self._with_ambient(prompt)
         try:
             from astrbot.core.utils.session_lock import session_lock_manager
 
@@ -364,8 +376,7 @@ class ChatUplink:
             return True
         try:
             await self._say_in_game(reply_text)
-        except Exception as exc:
-            # 公屏发送失败不能重跑已经执行的工具。
+        except Exception as exc:  # noqa: BLE001 - 公屏发送失败不能重跑已经执行的工具
             logger.warning(f"[mc_body] 游戏回复发送失败，不重跑已完成轮次：{exc}")
         return True
 
@@ -389,7 +400,9 @@ class ChatUplink:
         if self._ambient:
             parts += ["", "最近的游戏内聊天（供你参考上下文）："]
             if self._ambient_dropped:
-                parts += [f"  （更早的约 {self._ambient_dropped} 条聊天已经挤掉了，你只看到最近这几条）"]
+                parts += [
+                    f"  （更早的约 {self._ambient_dropped} 条聊天已经挤掉了，你只看到最近这几条）"
+                ]
             parts += [f"  {line}" for line in self._ambient]
         if self._recent_self:
             parts += ["", "你刚才在游戏里说过："]
@@ -454,8 +467,7 @@ class ChatUplink:
             req.contexts = []
         if not isinstance(req.contexts, list):
             logger.warning(
-                f"[mc_body] 会话历史不是 list（拿到 {type(req.contexts).__name__}），"
-                "这一轮不带历史"
+                f"[mc_body] 会话历史不是 list（拿到 {type(req.contexts).__name__}），这一轮不带历史"
             )
             req.contexts = []
         # 此处条数是截断前数量，不等于实际模型上下文。
@@ -520,8 +532,9 @@ class ChatUplink:
         await reset_coro
         runner = result.agent_runner
         initial_messages = runner.run_context.messages
-        turn_start = next((m for m in reversed(initial_messages)
-                           if getattr(m, "role", "") == "user"), None)
+        turn_start = next(
+            (m for m in reversed(initial_messages) if getattr(m, "role", "") == "user"), None
+        )
         async for _ in runner.step_until_done(self.max_steps):
             pass
         # 绕过 pipeline 时需显式保存本轮历史。
@@ -572,13 +585,19 @@ class ChatUplink:
                 return
 
             run_msgs = list(getattr(getattr(runner, "run_context", None), "messages", []) or [])
-            boundary = next((i for i, message in enumerate(run_msgs)
-                             if message is turn_start), None) if turn_start is not None else None
+            boundary = (
+                next((i for i, message in enumerate(run_msgs) if message is turn_start), None)
+                if turn_start is not None
+                else None
+            )
             if boundary is None:
                 logger.error("[mc_body] 拒绝写回：本轮起点缺失或被上下文处理移除，历史保持不变")
                 return
-            fresh = [m for m in run_msgs[boundary:]
-                     if getattr(m, "role", "") != "system" and not getattr(m, "_no_save", False)]
+            fresh = [
+                m
+                for m in run_msgs[boundary:]
+                if getattr(m, "role", "") != "system" and not getattr(m, "_no_save", False)
+            ]
             appended = dump_messages_with_checkpoints(fresh)
             combined = stored + appended
 
@@ -590,7 +609,8 @@ class ChatUplink:
                 return
 
             bad_roles = [
-                m.get("role") for m in appended
+                m.get("role")
+                for m in appended
                 if m.get("role") not in ("user", "assistant", "tool", "_checkpoint")
             ]
             if bad_roles:
@@ -632,11 +652,7 @@ class ChatUplink:
         if reply.get("ok"):
             logger.info(f"[mc_body] 已把白的回复打到游戏里：{clean}")
         else:
-            logger.warning(
-                f"[mc_body] 白的回复没打进游戏：{reply.get('error')}（内容：{clean}）"
-            )
-
-
+            logger.warning(f"[mc_body] 白的回复没打进游戏：{reply.get('error')}（内容：{clean}）")
 
 
 def _shape_digest(msgs: list) -> str:

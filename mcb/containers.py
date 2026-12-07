@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -11,9 +10,9 @@ from .arbiter import LEVEL_TASK
 
 BTN_LEFT = 0
 BTN_RIGHT = 1
-MODE_PICKUP = 0          
-MODE_QUICK_MOVE = 1      
-MODE_SWAP = 2            
+MODE_PICKUP = 0
+MODE_QUICK_MOVE = 1
+MODE_SWAP = 2
 
 # 这些是 InventoryMenu 固定格号，不是当前容器的布局。
 # SWAP 的 button=40 表示副手，不是第 40 格。
@@ -26,46 +25,80 @@ WEAR_PLACES = ("hand", "off", "head", "chest", "legs", "feet")
 CONTAINERS: dict[str, dict] = {
     "InventoryMenu": {
         "name": "背包",
-        "grid": [1, 2, 3, 4], "result": 0, "stride": 2,
-        "inv_base": 9, "hot_base": 36,
+        "grid": [1, 2, 3, 4],
+        "result": 0,
+        "stride": 2,
+        "inv_base": 9,
+        "hot_base": 36,
     },
     "CraftingMenu": {
         "name": "工作台",
-        "grid": [1, 2, 3, 4, 5, 6, 7, 8, 9], "result": 0, "stride": 3,
-        "inv_base": 10, "hot_base": 37,
+        "grid": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "result": 0,
+        "stride": 3,
+        "inv_base": 10,
+        "hot_base": 37,
     },
     "FurnaceMenu": {
-        "name": "熔炉", "in": [0], "fuel": [1], "result": [2], "wait": True,
-        "inv_base": 3, "hot_base": 30,
+        "name": "熔炉",
+        "in": [0],
+        "fuel": [1],
+        "result": [2],
+        "wait": True,
+        "inv_base": 3,
+        "hot_base": 30,
     },
     "BlastFurnaceMenu": {
-        "name": "高炉", "in": [0], "fuel": [1], "result": [2], "wait": True,
-        "inv_base": 3, "hot_base": 30,
+        "name": "高炉",
+        "in": [0],
+        "fuel": [1],
+        "result": [2],
+        "wait": True,
+        "inv_base": 3,
+        "hot_base": 30,
     },
     "SmokerMenu": {
-        "name": "烟熏炉", "in": [0], "fuel": [1], "result": [2], "wait": True,
-        "inv_base": 3, "hot_base": 30,
+        "name": "烟熏炉",
+        "in": [0],
+        "fuel": [1],
+        "result": [2],
+        "wait": True,
+        "inv_base": 3,
+        "hot_base": 30,
     },
     "StonecutterMenu": {
-        "name": "切石机", "in": [0], "result": [1], "needs_choice": True,
-        "inv_base": 2, "hot_base": 29,
+        "name": "切石机",
+        "in": [0],
+        "result": [1],
+        "needs_choice": True,
+        "inv_base": 2,
+        "hot_base": 29,
     },
     "SmithingMenu": {
         "name": "锻造台",
-        "in": [0, 1, 2], "result": [3], "roles": ["模板", "基底", "添加物"],
-        "inv_base": 4, "hot_base": 31,
+        "in": [0, 1, 2],
+        "result": [3],
+        "roles": ["模板", "基底", "添加物"],
+        "inv_base": 4,
+        "hot_base": 31,
     },
-    "ContainerScreen": {          
-        "name": "箱子", "result": None,
-        "inv_base": 27, "hot_base": 54,
+    "ContainerScreen": {
+        "name": "箱子",
+        "result": None,
+        "inv_base": 27,
+        "hot_base": 54,
     },
     "ShulkerBoxMenu": {
-        "name": "潜影盒", "result": None,
-        "inv_base": 27, "hot_base": 54,
+        "name": "潜影盒",
+        "result": None,
+        "inv_base": 27,
+        "hot_base": 54,
     },
     "HopperMenu": {
-        "name": "漏斗", "result": None,
-        "inv_base": 5, "hot_base": 32,
+        "name": "漏斗",
+        "result": None,
+        "inv_base": 5,
+        "hot_base": 32,
     },
 }
 
@@ -151,8 +184,6 @@ def is_default(menu: dict | None) -> bool:
     return isinstance(menu, dict) and bool(menu.get("def"))
 
 
-
-
 def slot_side(menu: dict | None, slot: int) -> str | None:
     r"""合成输入/产物单列 bench，避免自有材料被取物权限拦截。
     两条来源，按可靠程度排：
@@ -193,7 +224,7 @@ def slot_side(menu: dict | None, slot: int) -> str | None:
 
 
 def _slot_has_item(menu: dict, slot: int) -> bool:
-    for it in (menu.get("items") or []):
+    for it in menu.get("items") or []:
         if not isinstance(it, dict):
             continue
         try:
@@ -205,8 +236,7 @@ def _slot_has_item(menu: dict, slot: int) -> bool:
     return False
 
 
-def takes_from_container(menu: dict | None, slot: int, mode: int,
-                         hand_empty: bool) -> bool:
+def takes_from_container(menu: dict | None, slot: int, mode: int, hand_empty: bool) -> bool:
     r"""未知点击模式保守按取物；此门仅覆盖 mc_click。"""
     if not isinstance(menu, dict):
         return False
@@ -225,9 +255,7 @@ def takes_from_container(menu: dict | None, slot: int, mode: int,
     return True
 
 
-
 class ContainerIO:
-
     def __init__(self, bridge, *, delay: float = 0.4) -> None:
         self.bridge = bridge
         self.delay = delay
@@ -250,7 +278,7 @@ class ContainerIO:
         for i, it in enumerate(data.get("hotbar") or []):
             if isinstance(it, dict) and _rid(it) == item_id:
                 return int(layout["hot_base"]) + i
-        for it in (data.get("main") or []):
+        for it in data.get("main") or []:
             if isinstance(it, dict) and _rid(it) == item_id:
                 raw = it.get("slot")
                 idx = (int(raw) - 9) if isinstance(raw, (int, float)) else 0
@@ -270,8 +298,7 @@ class ContainerIO:
         before = await self.menu()
         if not before or before.get("id") != layout.get("id"):
             return False
-        old = next((it for it in before.get("items", [])
-                    if int(it.get("i", -1)) == dest_slot), {})
+        old = next((it for it in before.get("items", []) if int(it.get("i", -1)) == dest_slot), {})
         old_count = int(old.get("c") or 0)
         await self.click(src, BTN_LEFT, MODE_PICKUP)
         await self.click(dest_slot, BTN_RIGHT, MODE_PICKUP)
@@ -279,10 +306,10 @@ class ContainerIO:
         after = await self.menu()
         if not after or after.get("id") != before.get("id"):
             return False
-        placed = next((it for it in after.get("items", [])
-                       if int(it.get("i", -1)) == dest_slot), {})
-        return (placed.get("id") in candidates
-                and int(placed.get("c") or 0) == old_count + 1)
+        placed = next(
+            (it for it in after.get("items", []) if int(it.get("i", -1)) == dest_slot), {}
+        )
+        return placed.get("id") in candidates and int(placed.get("c") or 0) == old_count + 1
 
     async def put_stack(self, layout: dict, dest_slot: int, candidates: list[str]) -> bool:
         r"""目标必须为空，否则操作会交换而非放入。"""
@@ -312,15 +339,16 @@ class ContainerIO:
             for s in slots:
                 await self.take_all(s)
             if await self.count_slots(slots) >= before:
-                return          
+                return
 
     async def count_slots(self, slots: list[int]) -> int:
         m = await self.menu()
         if not isinstance(m, dict):
             return 0
         want = set(int(s) for s in slots)
-        return sum(int(x.get("c") or 0) for x in (m.get("items") or [])
-                   if int(x.get("i") or -1) in want)
+        return sum(
+            int(x.get("c") or 0) for x in (m.get("items") or []) if int(x.get("i") or -1) in want
+        )
 
     async def send(self, command: str) -> dict | None:
         try:
@@ -341,6 +369,7 @@ def _rid(item: object) -> str:
     r"""只用注册名，空槽位先判类型，不回退显示名。"""
     return str((item or {}).get("id") or "") if isinstance(item, dict) else ""
 
+
 async def wear(io: ContainerIO, item_id: str, where: str = "hand") -> str | None:
     w = str(where or "hand").strip().lower()
 
@@ -358,7 +387,7 @@ async def wear(io: ContainerIO, item_id: str, where: str = "hand") -> str | None
         if slot is None:
             return f"身上没有 {item_id}"
         if slot == int(layout["hot_base"]) + idx:
-            await io.send(f"mcb hotbar {idx}")     
+            await io.send(f"mcb hotbar {idx}")
             return None
         await io.click(slot, idx, MODE_SWAP)
         # 搬完后维持选中槽，防止其他动作改掉手持物。
@@ -374,9 +403,9 @@ async def wear(io: ContainerIO, item_id: str, where: str = "hand") -> str | None
             return f"身上没有 {item_id}"
         inv_base, hot_base = int(layout["inv_base"]), int(layout["hot_base"])
         if inv_base <= slot < hot_base:
-            return None                            
+            return None
         if slot >= hot_base + 9:
-            return None                            
+            return None
         dest = await find_empty_main_slot(io, layout)
         if dest is None:
             return "背包满了，腾不出空格放它 —— 先丢掉/用掉点什么。"
@@ -386,8 +415,10 @@ async def wear(io: ContainerIO, item_id: str, where: str = "hand") -> str | None
         return None
 
     if w not in WEAR_PLACES:
-        return (f"不认得「{where}」这个位置（只认 {' / '.join(WEAR_PLACES)}"
-                " / hotbar0~hotbar8 / backpack）")
+        return (
+            f"不认得「{where}」这个位置（只认 {' / '.join(WEAR_PLACES)}"
+            " / hotbar0~hotbar8 / backpack）"
+        )
 
     # 快捷栏不依赖界面布局，必须先处理。
     data = await io.inventory()
@@ -425,7 +456,7 @@ async def wear(io: ContainerIO, item_id: str, where: str = "hand") -> str | None
 
     if w == "off":
         if slot == _offhand_slot(layout):
-            return None          
+            return None
         await io.click(slot, SWAP_OFFHAND, MODE_SWAP)
         return None
 
@@ -438,7 +469,7 @@ async def find_empty_main_slot(io: ContainerIO, layout: dict) -> int | None:
     data = await io.inventory()
     inv_base, hot_base = int(layout["inv_base"]), int(layout["hot_base"])
     occupied = set()
-    for it in (data.get("main") or []):
+    for it in data.get("main") or []:
         if not isinstance(it, dict) or not it.get("id"):
             continue
         raw = it.get("slot")
@@ -460,8 +491,7 @@ ARRIVE_RADIUS = 3.0
 STOP_DEBOUNCE = 2
 
 
-async def wait_baritone(bridge, *, timeout: float = 60.0, target=None,
-                        checkpoint=None) -> str:
+async def wait_baritone(bridge, *, timeout: float = 60.0, target=None, checkpoint=None) -> str:
     r"""先确认起步再确认停止；目标附近允许原地到达。"""
     moved = False
     still = 0
@@ -509,7 +539,7 @@ async def find_block(bridge, block_id: str, radius: int = 16) -> list[int] | Non
         sc = (await bridge.call(f"mcb scan {int(radius)}")).get("data") or {}
     except Exception:  # noqa: BLE001
         return None
-    for t in (sc.get("types") or []):
+    for t in sc.get("types") or []:
         if isinstance(t, dict) and str(t.get("id")) == block_id:
             pos = t.get("nearest")
             if isinstance(pos, list) and len(pos) >= 3:
@@ -517,8 +547,9 @@ async def find_block(bridge, block_id: str, radius: int = 16) -> list[int] | Non
     return None
 
 
-async def open_block(bridge, block_id: str, io: "ContainerIO",
-                     want_cls: str, radius: int = 16, *, arbiter=None) -> tuple[bool, str]:
+async def open_block(
+    bridge, block_id: str, io: ContainerIO, want_cls: str, radius: int = 16, *, arbiter=None
+) -> tuple[bool, str]:
     r"""分别核实到达和菜单类型，失败返回具体阶段。"""
     pos = await find_block(bridge, block_id, radius)
     if pos is None:
@@ -545,8 +576,9 @@ async def open_block(bridge, block_id: str, io: "ContainerIO",
         await checkpoint()
         await bridge.call("mcb closeGui")
         await checkpoint()
-        got = await wait_baritone(bridge, timeout=30.0, target=(float(x), float(z)),
-                                  checkpoint=checkpoint)
+        got = await wait_baritone(
+            bridge, timeout=30.0, target=(float(x), float(z)), checkpoint=checkpoint
+        )
         logger.info(f"[mc_body] 走到 {block_id} 附近：{got}")
         if got != "arrived":
             return False, f"{block_id} 在 ({x},{y},{z})，但未确认到达（{got}）"
@@ -560,28 +592,33 @@ async def open_block(bridge, block_id: str, io: "ContainerIO",
         await checkpoint()
         menu = await io.menu()
         cls = str((menu or {}).get("cls") or "")
-        if want_cls in cls:
-            return True, ""
-        logger.warning(f"[mc_body] 开了 {cls}，不是期望的 {want_cls}")
-        return False, (
-            f"走到 ({x},{y},{z}) 也右键了，但开出来的是 `{cls or '(空)'}`、不是 {want_cls}"
-            f" —— 多半是**手上还开着别的容器顶不掉**"
-        )
     except InterruptedError as exc:
         return False, str(exc)
     finally:
         await arbiter.release_walk(owner)
+    if want_cls in cls:
+        return True, ""
+    logger.warning(f"[mc_body] 开了 {cls}，不是期望的 {want_cls}")
+    return False, (
+        f"走到 ({x},{y},{z}) 也右键了，但开出来的是 `{cls or '(空)'}`、不是 {want_cls}"
+        f" —— 多半是**手上还开着别的容器顶不掉**"
+    )
 
 
-async def run_process(io: "ContainerIO", layout: dict, inputs: list[list[str]],
-                      fuel: list[str] | None,
-                      result_slots: list[int], *, timeout: float = 30.0) -> bool:
-    for slot, cands in zip(layout.get("in") or [], inputs):
+async def run_process(
+    io: ContainerIO,
+    layout: dict,
+    inputs: list[list[str]],
+    fuel: list[str] | None,
+    result_slots: list[int],
+    *,
+    timeout: float = 30.0,
+) -> bool:
+    for slot, cands in zip(layout.get("in") or [], inputs, strict=False):
         if not await io.put_one(layout, slot, cands):
             return False
-    if fuel and layout.get("fuel"):
-        if not await io.put_one(layout, int(layout["fuel"][0]), fuel):
-            logger.warning("[mc_body] 没找到燃料")
+    if fuel and layout.get("fuel") and not await io.put_one(layout, int(layout["fuel"][0]), fuel):
+        logger.warning("[mc_body] 没找到燃料")
 
     if layout.get("wait"):
         waited = 0.0
@@ -589,8 +626,9 @@ async def run_process(io: "ContainerIO", layout: dict, inputs: list[list[str]],
             await asyncio.sleep(1.5)
             waited += 1.5
             m = await io.menu()
-            if any(int(x.get("i") or -1) in set(result_slots)
-                   for x in ((m or {}).get("items") or [])):
+            if any(
+                int(x.get("i") or -1) in set(result_slots) for x in ((m or {}).get("items") or [])
+            ):
                 break
     for s in result_slots:
         await io.take_all(s)

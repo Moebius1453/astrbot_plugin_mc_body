@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from astrbot.api import logger
@@ -21,9 +20,7 @@ UNDERGROUND_GAP = 1.5
 
 
 class HuntGuard:
-
-    def __init__(self, bridge, arbiter=None, *, enabled: bool = True,
-                 journal=None) -> None:
+    def __init__(self, bridge, arbiter=None, *, enabled: bool = True, journal=None) -> None:
         self.bridge = bridge
         self.arbiter = arbiter
         self.enabled = bool(enabled)
@@ -33,7 +30,6 @@ class HuntGuard:
         self._aim_name = ""
         self._target = None
         self._warned_no_monster_field = False
-
 
     def bind_arbiter(self, arbiter) -> None:
         self.arbiter = arbiter
@@ -45,9 +41,9 @@ class HuntGuard:
             return ""
         return f"hunt=追{self._aim_name or '怪'}中"
 
-
-    async def tick(self, data: dict, hostiles: list[dict], *, stance: str,
-                   in_combat: bool, arrive_range: float) -> None:
+    async def tick(
+        self, data: dict, hostiles: list[dict], *, stance: str, in_combat: bool, arrive_range: float
+    ) -> None:
         r"""arrive_range 由反射传入，避免两套门槛漂移。
         arrive_range 由反射传（它才是进战门槛的唯一事实来源）——
         别在这里再写一个常量，那样两边会漂。
@@ -77,7 +73,9 @@ class HuntGuard:
 
         tgt = self._pick(hostiles, arrive_range)
         if tgt is None:
-            if not self._warned_no_monster_field and self._saw_hostiles_without_monster_field(hostiles):
+            if not self._warned_no_monster_field and self._saw_hostiles_without_monster_field(
+                hostiles
+            ):
                 self._warned_no_monster_field = True
                 logger.warning(
                     "[mc_body] 主动清怪挑不到目标：服务端没回 monster 字段 —— "
@@ -118,22 +116,19 @@ class HuntGuard:
             self._aim = None
             return
         if self._aim is None:
-            logger.info(
-                f"[mc_body] 主动清怪：盯上 {name}（{tgt.get('dist')} 格），走过去"
-            )
+            logger.info(f"[mc_body] 主动清怪：盯上 {name}（{tgt.get('dist')} 格），走过去")
             if self.journal is not None:
                 self.journal.add("hunt", f"主动清怪：去追 {name}")
         self._aim = (tx, tz)
         self._aim_name = name
         self._target = tgt
 
-
     @staticmethod
     def _pick(hostiles: list[dict], arrive_range: float) -> dict | None:
         r"""主动追击只认 monster；hostile 并集可能包含宠物。"""
         if not isinstance(hostiles, list):
             return None
-        for h in hostiles:                      
+        for h in hostiles:
             if not isinstance(h, dict) or h.get("monster") is not True:
                 continue
             dist = h.get("dist")
@@ -157,9 +152,12 @@ class HuntGuard:
         if not isinstance(y, (int, float)) or isinstance(y, bool):
             return False
         surf = data.get("surfY")
-        if isinstance(surf, (int, float)) and not isinstance(surf, bool):
-            if float(y) < float(surf) - UNDERGROUND_GAP:
-                return False                
+        if (
+            isinstance(surf, (int, float))
+            and not isinstance(surf, bool)
+            and float(y) < float(surf) - UNDERGROUND_GAP
+        ):
+            return False
         return abs(target_y - float(y)) <= MAX_Y_GAP
 
     async def _release(self, why: str) -> None:
