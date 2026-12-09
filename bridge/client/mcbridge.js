@@ -8,20 +8,20 @@
 
 const MCB_CHANNEL_DOWN = 'mcbridge'
 const MCB_CHANNEL_UP = 'mcbridge_up'
-const MCB_UPLINK_EVERY_TICKS = 10   
-const USE_HOLD_TICKS = 60           
-const USE_HOLD_MARGIN = 20          
+const MCB_UPLINK_EVERY_TICKS = 10
+const USE_HOLD_TICKS = 60
+const USE_HOLD_MARGIN = 20
 
-const MCB_TEMP_LOOK_TICKS = 30      
-const MCB_LOOK_PITCH_MAX = 45       
-const MCB_IDLE_YAW_SPAN = 35        
-const MCB_IDLE_PITCH_SPAN = 15      
-const MCB_IDLE_HOLD_MIN = 80        
-const MCB_IDLE_HOLD_MAX = 140       
-const MCB_IDLE_STEP_YAW = 5         
+const MCB_TEMP_LOOK_TICKS = 30
+const MCB_LOOK_PITCH_MAX = 45
+const MCB_IDLE_YAW_SPAN = 35
+const MCB_IDLE_PITCH_SPAN = 15
+const MCB_IDLE_HOLD_MIN = 80
+const MCB_IDLE_HOLD_MAX = 140
+const MCB_IDLE_STEP_YAW = 5
 const MCB_IDLE_STEP_PITCH = 3
-const MCB_IDLE_NEAR_PLAYER = 8      
-const MCB_IDLE_LOOK_AT_PLAYER = 0.6 
+const MCB_IDLE_NEAR_PLAYER = 8
+const MCB_IDLE_LOOK_AT_PLAYER = 0.6
 
 // aim 带最长 TTL，防止调用方忘记 release 后永久锁头。
 const MCB_AIM_MAX_HOLD_TICKS = 2400
@@ -51,12 +51,12 @@ var mcbSlots = {
   // temp 到期自动释放，防止交互俯角残留。
   // 无声明时需空闲朝向兜底，避免残留上次交互方向。
   aim: null,
-  temp: null,        
-  idle: {            
+  temp: null,
+  idle: {
     on: true,
-    tyaw: null, tpitch: 0,   
-    cyaw: 0, cpitch: 0,      
-    nextAt: 0                
+    tyaw: null, tpitch: 0,
+    cyaw: 0, cpitch: 0,
+    nextAt: 0
   },
   use: { ticks: 0, sawUsing: false },
   // 手持槽只维持选中，不搬物品，避免干扰界面操作。
@@ -188,7 +188,7 @@ function mcbIdleClaim() {
 function mcbLookTemp(claim) {
   claim.until = $mcbTick + MCB_TEMP_LOOK_TICKS
   mcbSlots.temp = claim
-  mcbSlots.idle.tyaw = null      
+  mcbSlots.idle.tyaw = null
   mcbSetAntiCheat(false)
   mcbAimApply()
 }
@@ -360,7 +360,7 @@ function mcbVisible(mc, ex, ey, ez, pt, bp) {
     if (res === null || res === undefined) return true
     var hitPos = null
     try { hitPos = res.getBlockPos() } catch (eP) { try { hitPos = res.blockPos } catch (eP2) { } }
-    if (hitPos === null || hitPos === undefined) return true        
+    if (hitPos === null || hitPos === undefined) return true
     return (Number(hitPos.getX()) === Number(bp.getX())
          && Number(hitPos.getY()) === Number(bp.getY())
          && Number(hitPos.getZ()) === Number(bp.getZ()))
@@ -377,7 +377,7 @@ function mcbAimApply() {
 }
 
 // 朝向声明生效时关闭 antiCheatCompatibility，无声明时恢复，避免与 Baritone 抢头。
-let $mcbAntiCheat = true      
+let $mcbAntiCheat = true
 function mcbSetAntiCheat(on) {
   if ($BaritoneAPI === null) return
   on = !!on
@@ -541,7 +541,7 @@ function mcbSnapshot() {
   if (pathing) {
     snap.status = 'moving'
   } else if (following) {
-    snap.status = 'following-idle'   
+    snap.status = 'following-idle'
   } else {
     snap.status = 'idle'
   }
@@ -563,7 +563,7 @@ function mcbSnapshot() {
       }
       if (present) {
         var ticks = Number(opt.get())
-        if (!isNaN(ticks)) snap.eta = Math.round(ticks / 20)   
+        if (!isNaN(ticks)) snap.eta = Math.round(ticks / 20)
       }
     }
   } catch (e5) {
@@ -966,7 +966,7 @@ function mcbHandle(action, arg) {
       var thit = new $BHR(pick.point, pick.face, tbp, false)
       // 临时注视必须到期释放，避免交互后长期低头。
       mcbLookTempAt(pick.point.x, pick.point.y, pick.point.z, MCB_LOOK_PITCH_MAX)
-      mcbLastUsePos = { x: qx, y: qy, z: qz }      
+      mcbLastUsePos = { x: qx, y: qy, z: qz }
       // InteractionResult 可在发包前拒绝；下发不等于执行。
       var res = mcX.gameMode.useItemOn(mcX.player, $Hand.MAIN_HAND, thit)
       console.info('[mcbridge] 已 useItemOn -> (' + qx + ',' + qy + ',' + qz + ')'
@@ -1287,8 +1287,8 @@ function mcbHandle(action, arg) {
     mcbTuneBaritone()
     mcbSlots.aim = { mode: 'angle', yaw: aiYaw, pitch: aiPitch,
                      until: $mcbTick + MCB_AIM_MAX_HOLD_TICKS }
-    mcbSetAntiCheat(false)     
-    mcbAimApply()          
+    mcbSetAntiCheat(false)
+    mcbAimApply()
     console.info('[mcbridge] aim -> yaw=' + aiYaw + ' pitch=' + aiPitch + '（每 tick 保持）')
     return
   }
@@ -1302,7 +1302,7 @@ function mcbHandle(action, arg) {
     mcbTuneBaritone()
     mcbSlots.aim = { mode: 'point', x: atx, y: aty, z: atz,
                      until: $mcbTick + MCB_AIM_MAX_HOLD_TICKS }
-    mcbSetAntiCheat(false)     
+    mcbSetAntiCheat(false)
     mcbAimApply()
     console.info('[mcbridge] aimAt (' + atx + ',' + aty + ',' + atz + ')（每 tick 重算，保持）')
     return
@@ -1318,7 +1318,7 @@ function mcbHandle(action, arg) {
 
   if (action === 'clickSlot') {
     // 容器点击交给 gameMode，窗口与 stateId 不能自行构造。
-    
+
     var mcC = mcbMc()
     if (mcC === null || mcC.player === null || mcC.gameMode === null) {
       console.error('[mcbridge] clickSlot: 不可用'); return
@@ -1440,7 +1440,7 @@ NetworkEvents.dataReceived(MCB_CHANNEL_DOWN, event => {
 // Rhino 高频回调内只用 var，const/let 会重复声明。
 
 let $uplinkTick = 0
-let $mcbTick = 0            
+let $mcbTick = 0
 
 
 ClientEvents.tick(() => {

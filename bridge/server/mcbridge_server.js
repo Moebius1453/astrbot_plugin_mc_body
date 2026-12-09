@@ -1,18 +1,18 @@
 // Rhino 函数内只用 var；禁用 cls 和 getClass，回执走 event.respond。
 
 const MCB_TARGET = 'Nanako'
-const MCB_CHANNEL_DOWN = 'mcbridge'      
-const MCB_CHANNEL_UP = 'mcbridge_up'     
+const MCB_CHANNEL_DOWN = 'mcbridge'
+const MCB_CHANNEL_UP = 'mcbridge_up'
 
 // Rhino 方块访问实测约 8~12 微秒，扫描预算不能按原生 Java 推算。
 
 const MCB_SCAN_BUDGET = 6000
 
 // 首次扫描可能加载 chunk；预算已接近单 tick，不宜频繁调用。
-const MCB_AROUND_MS_CHUNK = 45      
-const MCB_AROUND_MS_SURFACE = 55    
-const MCB_AROUND_POI_MAX = 60       
-const MCB_AROUND_SURFACE_MAX = 8    
+const MCB_AROUND_MS_CHUNK = 45
+const MCB_AROUND_MS_SURFACE = 55
+const MCB_AROUND_POI_MAX = 60
+const MCB_AROUND_SURFACE_MAX = 8
 
 
 function mcbSplit(raw) {
@@ -85,7 +85,7 @@ function mcbNowMs() {
           mcbClockWinner = ways[i][0]
           console.info('[mcb] 时钟可用: ' + ways[i][0])
         }
-        mcbClockFn = ways[i][1]      
+        mcbClockFn = ways[i][1]
         return v
       }
     } catch (e) {
@@ -146,11 +146,11 @@ function mcbErr(event, action, message) {
 
 const MCB_UP_STALE_MS = 4000
 
-var mcbUpSeq = 0        
-var mcbUpData = null    
+var mcbUpSeq = 0
+var mcbUpData = null
 var mcbUpAtMs = 0
-var mcbUpHasMenu = false   
-var mcbUpMenuLen = 0       
+var mcbUpHasMenu = false
+var mcbUpMenuLen = 0
 var mcbSayReceipts = {}
 var mcbSayOrder = []
 
@@ -592,7 +592,7 @@ try {
       var who = mcbEntityLabel(ent)
       var killer = mcbSourceLabel(src)
       var isPlayer = mcbIsPlayer(ent)
-      if (!isPlayer && killer !== MCB_TARGET) return   
+      if (!isPlayer && killer !== MCB_TARGET) return
       mcbEvAdd('death', killer === null ? '环境' : killer, who + ' 死了', { victim: who })
     } catch (e) { }
   })
@@ -637,11 +637,11 @@ try {
 // 扫描是每 tick 固定预算，不能一次跑满全部任务。
 // 空闲 tick 先纯 JS 判空，避免无任务时仍调用 Java。
 
-const MCB_T2_READS_PER_TICK = 600        
-const MCB_T2_BAND_BELOW = 4              
-const MCB_T2_BAND_ABOVE = 4              
-const MCB_T2_POI_MAX = 300               
-const MCB_T2_KEEP_MS = 10 * 60 * 1000    
+const MCB_T2_READS_PER_TICK = 600
+const MCB_T2_BAND_BELOW = 4
+const MCB_T2_BAND_ABOVE = 4
+const MCB_T2_POI_MAX = 300
+const MCB_T2_KEEP_MS = 10 * 60 * 1000
 
 const MCB_T2_POI_IDS = {
   'crafting_table': '工作台',
@@ -657,9 +657,9 @@ const MCB_T2_POI_IDS = {
   'spawner': '刷怪笼', 'jukebox': '唱片机', 'bee_nest': '蜂巢', 'beehive': '蜂箱'
 }
 
-var mcbT2 = null        
-var mcbT2BP = null      
-var mcbT2Height = null  
+var mcbT2 = null
+var mcbT2BP = null
+var mcbT2Height = null
 
 function mcbT2Setup() {
   if (mcbT2BP === null) {
@@ -680,7 +680,7 @@ function mcbBlockIdFast(state) {
   else if (mcbBlockIdVia === 'state.block.id') { try { return String(state.block.id) } catch (e2) { } }
   else if (mcbBlockIdVia === 'state.block') { try { return String(state.block) } catch (e3) { } }
   else if (mcbBlockIdVia === 'state.toString') { try { return String(state) } catch (e4) { } }
-  return mcbBlockId(state)     
+  return mcbBlockId(state)
 }
 
 function mcbShortId(id) {
@@ -702,7 +702,7 @@ function mcbT2Start(player, radiusChunks) {
       chunks.push([pcx + dx, pcz + dz, dx * dx + dz * dz])
     }
   }
-  chunks.sort(function (a, b) { return a[2] - b[2] })   
+  chunks.sort(function (a, b) { return a[2] - b[2] })
 
   mcbT2 = {
     level: level, who: mcbEntityLabel(player),
@@ -747,8 +747,8 @@ function mcbT2Step() {
   var level = t.level
   if (level === null || level === undefined) { t.err.push('level 丢了'); mcbT2 = null; return }
 
-  var perCol = MCB_T2_BAND_ABOVE + MCB_T2_BAND_BELOW + 1   
-  var colCost = perCol + 1                                  
+  var perCol = MCB_T2_BAND_ABOVE + MCB_T2_BAND_BELOW + 1
+  var colCost = perCol + 1
   var budget = MCB_T2_READS_PER_TICK
   // used 是本 tick 预算，t.reads 是累计值，不能混用。
   var used = 0
@@ -765,7 +765,7 @@ function mcbT2Step() {
     try { ch = level.getChunk(c[0], c[1]) } catch (eC) { ch = null }
     var skip = (ch === null || ch === undefined)
     if (!skip) { try { if (ch.isEmpty()) skip = true } catch (eE) { } }
-    if (skip) { t.ci++; t.col = 0; t.skippedChunks++; continue }   
+    if (skip) { t.ci++; t.col = 0; t.skippedChunks++; continue }
 
     var colsLeft = 256 - t.col
     var colsNow = Math.floor((budget - used) / colCost)
@@ -1073,7 +1073,7 @@ function mcbScan(player, radius) {
   }
 
   out.scanned = scanned
-  out.estimateMs = Math.round(scanned * 10 / 1000)   
+  out.estimateMs = Math.round(scanned * 10 / 1000)
   out.via = mcbBlockIdVia
 
   var arr = []
@@ -1138,7 +1138,7 @@ function mcbThreats(player, radius) {
   var box = new $B(px - radius, py - radius, pz - radius, px + radius, py + radius, pz + radius)
 
   var seen = {}      // uuid -> entry（两个来源合起来去重）
-  var order = []     
+  var order = []
 
   function collect(list, isMonster) {
     if (list === null || list === undefined) return
@@ -1323,7 +1323,7 @@ function mcbAttackTarget(player) {
         }
       } else {
         out.owner = null
-        out.ownerVia = 'absent'          
+        out.ownerVia = 'absent'
       }
 
       var $V = null
@@ -1374,7 +1374,7 @@ function mcbRayBlock(level, ex, ey, ez, lx, ly, lz, maxDist) {
     out.err = 'BlockPos: ' + e0
     return out
   }
-  var STEP = 0.05                 
+  var STEP = 0.05
   var prev = null
   var t = 0.0
   while (t <= maxDist && out.steps < 3000) {
@@ -1386,7 +1386,7 @@ function mcbRayBlock(level, ex, ey, ez, lx, ly, lz, maxDist) {
     var bz = Math.floor(ez + lz * ts)
     if (prev === null || bx !== prev[0] || by !== prev[1] || bz !== prev[2]) {
       var id = null
-      var occl = true             
+      var occl = true
       try {
         var st = level.getBlockState(new $BP(bx, by, bz))
         id = mcbBlockId(st)
@@ -1403,7 +1403,7 @@ function mcbRayBlock(level, ex, ey, ez, lx, ly, lz, maxDist) {
           pos: [bx, by, bz],
           face: prev === null ? null : mcbFaceFromDelta(prev[0] - bx, prev[1] - by, prev[2] - bz),
           dist: mcbR1(ts),
-          occl: occl                       
+          occl: occl
         }
         if (out.seen === null) out.seen = here
         if (occl) { out.occluder = here; break }
@@ -1563,8 +1563,8 @@ function mcbLookAt(player, reach) {
       var cp = mcbEntityPos(e)
       if (cp === null) continue
       var dx = cp[0] - ex, dy = cp[1] - ey, dz = cp[2] - ez
-      var t = dx * lx + dy * ly + dz * lz              
-      if (t < -0.5 || t > reach + 1.0) continue         
+      var t = dx * lx + dy * ly + dz * lz
+      if (t < -0.5 || t > reach + 1.0) continue
       var qx = ex + lx * t, qy = ey + ly * t, qz = ez + lz * t
       var perp = Math.sqrt(
         Math.pow(cp[0] - qx, 2) + Math.pow(cp[1] - qy, 2) + Math.pow(cp[2] - qz, 2)
@@ -1988,10 +1988,10 @@ function mcbAround(player, radiusChunks, step) {
       chunks.push([pcx + dx, pcz + dz, dx * dx + dz * dz])
     }
   }
-  chunks.sort(function (a, b) { return a[2] - b[2] })     
+  chunks.sort(function (a, b) { return a[2] - b[2] })
 
   var nChunk = 0, nBE = 0, i
-  var live = []          
+  var live = []
   for (i = 0; i < chunks.length; i++) {
     if (mcbNowMs() - t0 > MCB_AROUND_MS_CHUNK) { out.truncatedChunks = chunks.length - i; break }
     var cx = chunks[i][0], cz = chunks[i][1]
@@ -2433,9 +2433,9 @@ ServerEvents.basicCommand('mcb', event => {
       var a2 = parseInt(parts[1], 10)
       if (!isNaN(a2) && a2 > 0) stp = a2
     } catch (eA2) { }
-    if (rc > 12) rc = 12          
+    if (rc > 12) rc = 12
     if (stp < 1) stp = 1
-    if (stp > 16) stp = 16        
+    if (stp > 16) stp = 16
     mcbOk(event, 'around', mcbAround(player, rc, stp))
     return
   }
@@ -2449,7 +2449,7 @@ ServerEvents.basicCommand('mcb', event => {
         var a2 = parseInt(parts2[1], 10)
         if (!isNaN(a2) && a2 > 0) rc2 = a2
       } catch (eR2) { }
-      if (rc2 > 12) rc2 = 12          
+      if (rc2 > 12) rc2 = 12
       mcbOk(event, 't2', mcbT2Start(player, rc2))
       return
     }
